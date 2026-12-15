@@ -67,7 +67,6 @@ jobs:
       - name: Verify protobuf and checksums
         if: steps.check.outputs.changed == 'true'
         run: |
-          python3 -m pip install --quiet protobuf
           python3 verify.py geoip.dat
           python3 verify.py geoip-only-cn-private.dat
           sha256sum -c SHA256SUMS
