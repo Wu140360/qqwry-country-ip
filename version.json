@@ -11,7 +11,7 @@
       "sha256": "51f2d65dc6427334235b09e1477963c087241d25f0c16bbf9da744d1f4b51013"
     }
   },
-  "generated_utc": "2026-12-15T23:41:34Z",
+  "generated_utc": "2026-12-15T23:45:54Z",
   "merge": "tag-wise union, overlapping/adjacent CIDRs merged",
   "source_integrity": "asserted: merged address set == union of both sources, for every tag and IP version (no address dropped, no gap swallowed)",
   "tags": [
@@ -357,8 +357,8 @@
       "delegated-lacnic-latest",
       "delegated-ripencc-latest"
     ],
-    "rir_snapshot": "2019-09-11 (jsDelivr mirror snapshot; CI fetches live)",
-    "rir_fingerprint": "3af010e42532e308e09911d0b8524aff7dc4bb25ec45de66cfee804ca20d685a",
+    "rir_snapshot": "2026-12-15T23:45:54Z",
+    "rir_fingerprint": "6929bf06537cdab2ca8aa430950eaade0dc8119602574d79aa8da8a401dc847b",
     "review_queue": "review-queue.csv：多源国家判定不一致的网段，人工采纳或忽略",
     "resolved_dat": "geoip-resolved.dat：国家 tag 互斥裁决版；服务 tag 原样保留",
     "union_dat": "geoip.dat 仍是两源并集，语义与下载链接不变",
@@ -376,9 +376,9 @@
       "twitter"
     ],
     "resolved_tags": 261,
-    "resolved_v4_cidrs": 578666,
-    "resolved_v6_cidrs": 492373,
-    "review_rows": 325101,
+    "resolved_v4_cidrs": 578722,
+    "resolved_v6_cidrs": 491044,
+    "review_rows": 325175,
     "correction_rules": 0
   },
   "accuracy": {
@@ -390,30 +390,30 @@
     "sources": {
       "qqwry": {
         "sampled": 200000,
-        "comparable": 169629,
-        "agree": 159351,
-        "disagree": 10278,
-        "consistency": 93.94,
+        "comparable": 169908,
+        "agree": 154727,
+        "disagree": 15181,
+        "consistency": 91.07,
         "no_label": 29800,
-        "rir_unknown": 571
+        "rir_unknown": 292
       },
       "maxmind": {
         "sampled": 200000,
-        "comparable": 167612,
-        "agree": 154342,
-        "disagree": 13270,
-        "consistency": 92.08,
+        "comparable": 168467,
+        "agree": 159602,
+        "disagree": 8865,
+        "consistency": 94.74,
         "no_label": 31323,
-        "rir_unknown": 1065
+        "rir_unknown": 210
       },
       "resolved": {
         "sampled": 200000,
-        "comparable": 170929,
-        "agree": 157472,
-        "disagree": 13457,
-        "consistency": 92.13,
-        "no_label": 27956,
-        "rir_unknown": 1115
+        "comparable": 171585,
+        "agree": 162421,
+        "disagree": 9164,
+        "consistency": 94.66,
+        "no_label": 27955,
+        "rir_unknown": 460
       }
     }
   }
