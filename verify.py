@@ -71,7 +71,8 @@ def parse_geoip_dat(path):
                 cidrs.append((str(ipaddress.ip_network((addr, prefix), strict=False)), bits))
             else:
                 raise ValueError('bad GeoIP field')
-        assert tag and (tag == 'private' or (len(tag) == 2 and tag.isalpha() and tag.islower()))
+        assert tag and all(c in 'abcdefghijklmnopqrstuvwxyz0123456789-' for c in tag), \
+            'tag must be lower-case ascii: %r' % tag
         entries.append((tag, cidrs))
     return entries
 
@@ -80,7 +81,7 @@ def main():
     path = sys.argv[1] if len(sys.argv) > 1 else 'geoip.dat'
     entries = parse_geoip_dat(path)
     tags = [t for t, _ in entries]
-    assert len(tags) == len(set(tags)), 'duplicate tag'
+    assert len(tags) == len(set(tags)), 'duplicate tag (mosdns would overwrite one)'
     total = sum(len(c) for _, c in entries)
     ver = json.load(open('version.json'))
     if os.path.exists('cn.txt') and 'cn' in tags:

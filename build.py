@@ -168,6 +168,8 @@ class IPDB(object):
 
 
 def merge_ranges(ranges):
+    if not ranges:
+        return []
     ranges.sort()
     out = []
     cs, ce = ranges[0]

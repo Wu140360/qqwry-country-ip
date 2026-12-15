@@ -1,11 +1,18 @@
 {
-  "source": "https://github.com/nmgliangwei/qqwry.ipdb",
-  "source_build": 1796833807,
-  "source_build_utc": "2026-12-09T16:30:07Z",
-  "generated_utc": "2026-12-15T21:56:53Z",
-  "countries": 229,
-  "v4_cidrs": 359614,
-  "v6_cidrs": 233696,
+  "sources": {
+    "qqwry.ipdb": {
+      "repo": "https://github.com/nmgliangwei/qqwry.ipdb",
+      "build": 1796833807,
+      "build_utc": "2026-12-09T16:30:07Z"
+    },
+    "Loyalsoldier/geoip": {
+      "repo": "https://github.com/Loyalsoldier/geoip",
+      "file": "https://raw.githubusercontent.com/Loyalsoldier/geoip/release/geoip.dat",
+      "sha256": "51f2d65dc6427334235b09e1477963c087241d25f0c16bbf9da744d1f4b51013"
+    }
+  },
+  "generated_utc": "2026-12-15T22:15:20Z",
+  "merge": "tag-wise union, overlapping/adjacent CIDRs merged",
   "tags": [
     "ad",
     "ae",
@@ -21,6 +28,7 @@
     "at",
     "au",
     "aw",
+    "ax",
     "az",
     "ba",
     "bb",
@@ -35,21 +43,28 @@
     "bm",
     "bn",
     "bo",
+    "bq",
     "br",
     "bs",
     "bt",
+    "bv",
     "bw",
     "by",
     "bz",
     "ca",
+    "cc",
     "cd",
+    "cf",
     "cg",
     "ch",
     "ci",
     "ck",
     "cl",
+    "cloudflare",
+    "cloudfront",
     "cm",
     "cn",
+    "cn-without-bgp",
     "co",
     "cr",
     "cu",
@@ -62,16 +77,21 @@
     "dj",
     "dk",
     "dm",
+    "do",
     "dz",
     "ec",
     "ee",
     "eg",
+    "eh",
     "er",
     "es",
     "et",
+    "facebook",
+    "fastly",
     "fi",
     "fj",
     "fk",
+    "fm",
     "fo",
     "fr",
     "ga",
@@ -82,15 +102,20 @@
     "gg",
     "gh",
     "gi",
+    "gl",
     "gm",
     "gn",
+    "google",
+    "gp",
     "gq",
     "gr",
+    "gs",
     "gt",
     "gu",
     "gw",
     "gy",
     "hk",
+    "hm",
     "hn",
     "hr",
     "ht",
@@ -146,6 +171,7 @@
     "mp",
     "mq",
     "mr",
+    "ms",
     "mt",
     "mu",
     "mv",
@@ -156,6 +182,7 @@
     "na",
     "nc",
     "ne",
+    "netflix",
     "nf",
     "ng",
     "ni",
@@ -173,6 +200,8 @@
     "ph",
     "pk",
     "pl",
+    "pm",
+    "pn",
     "pr",
     "private",
     "ps",
@@ -180,6 +209,7 @@
     "pw",
     "py",
     "qa",
+    "re",
     "ro",
     "rs",
     "ru",
@@ -190,7 +220,9 @@
     "sd",
     "se",
     "sg",
+    "sh",
     "si",
+    "sj",
     "sk",
     "sl",
     "sm",
@@ -205,6 +237,8 @@
     "sz",
     "tc",
     "td",
+    "telegram",
+    "tf",
     "tg",
     "th",
     "tj",
@@ -213,13 +247,16 @@
     "tm",
     "tn",
     "to",
+    "tor",
     "tr",
     "tt",
     "tv",
     "tw",
+    "twitter",
     "tz",
     "ua",
     "ug",
+    "um",
     "us",
     "uy",
     "uz",
@@ -230,6 +267,7 @@
     "vi",
     "vn",
     "vu",
+    "wf",
     "ws",
     "xk",
     "ye",
@@ -238,18 +276,62 @@
     "zm",
     "zw"
   ],
+  "countries": 250,
+  "service_tags": [
+    "cloudflare",
+    "cloudfront",
+    "cn-without-bgp",
+    "facebook",
+    "fastly",
+    "google",
+    "netflix",
+    "private",
+    "telegram",
+    "tor",
+    "twitter"
+  ],
+  "v4_cidrs": 568426,
+  "v6_cidrs": 381273,
+  "cn_cidrs": 8514,
+  "cn_overlap_with_service_tags": {
+    "cloudflare": {
+      "v4_addrs": 768,
+      "v4_ranges": 2,
+      "v6_ranges": 237
+    },
+    "cloudfront": {
+      "v4_addrs": 10112,
+      "v4_ranges": 17,
+      "v6_ranges": 3
+    },
+    "cn-without-bgp": {
+      "v4_addrs": 54896956,
+      "v4_ranges": 3011,
+      "v6_ranges": 2532
+    },
+    "google": {
+      "v4_addrs": 512,
+      "v4_ranges": 2,
+      "v6_ranges": 10
+    },
+    "tor": {
+      "v4_addrs": 1,
+      "v4_ranges": 1,
+      "v6_ranges": 0
+    }
+  },
   "files": {
     "geoip.dat": {
-      "size": 8739732,
-      "sha256": "8ebfee84496ec53bf6e578c4e7bf88ceab2464d19dd98a9ccc51bf279765344f"
+      "size": 14074447,
+      "sha256": "465eb4a77d8e3a38baa7872d8f7a4bbc34e188ed103377c189723b65634914bd"
     },
     "geoip-only-cn-private.dat": {
-      "size": 119598,
-      "sha256": "2469f53fe585d5312bac1bd5e82f0bf5095ccccf71c261708a1e958f7c1973d4"
+      "size": 120424,
+      "sha256": "30cd82814d2bcaf513201d0abe34ccf71f9b52012029e973acfef6f6d069dc63"
     },
     "cn.txt": {
-      "size": 135186,
-      "sha256": "9496bcb0051f5951e43fded780b6b9c4a89246652357133317314aaeeeaccc93"
+      "size": 135954,
+      "sha256": "e0889b7bf9a1f7755db1e6a0c4f6cca54bde431dfd466a5aa361b12dddd30ce0"
     }
   }
 }

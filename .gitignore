@@ -1,5 +1,7 @@
 qqwry.ipdb
 head.bin
+ls-geoip.dat
+ls.sha256sum
 __pycache__/
 *.pyc
 geoip.dat

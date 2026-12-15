@@ -2,18 +2,19 @@ name: sync-country-geoip
 
 on:
   schedule:
-    # upstream publishes weekly (UTC Wednesday afternoon); check daily,
-    # only 4 KiB is fetched when nothing changed.
+    # 上游 qqwry.ipdb 每周同步纯真，Loyalsoldier/geoip 每周四构建。
+    # 每天检查一次，无变化时只下载约 4 KiB。
     - cron: '23 19 * * *'
   workflow_dispatch:
     inputs:
       force:
-        description: 'rebuild even if the upstream build timestamp is unchanged'
+        description: 'rebuild even if neither upstream changed'
         required: false
         default: 'false'
   push:
     paths:
       - 'build.py'
+      - 'merge.py'
       - 'verify.py'
       - '.github/workflows/build.yml'
 
@@ -28,41 +29,64 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      UPSTREAM: https://raw.githubusercontent.com/nmgliangwei/qqwry.ipdb/main/qqwry.ipdb
+      QQWRY: https://raw.githubusercontent.com/nmgliangwei/qqwry.ipdb/main/qqwry.ipdb
+      LS_DAT: https://cdn.jsdelivr.net/gh/Loyalsoldier/geoip@release/geoip.dat
+      LS_SUM: https://cdn.jsdelivr.net/gh/Loyalsoldier/geoip@release/geoip.dat.sha256sum
     steps:
       - uses: actions/checkout@v4
 
-      - name: Check upstream build timestamp (HTTP Range, 4 KiB)
+      - name: Check both upstreams (4 KiB + 76 B)
         id: check
         env:
           FORCE: ${{ inputs.force }}
           EVENT: ${{ github.event_name }}
         run: |
-          curl -fsSL --retry 3 --retry-delay 10 -r 0-4095 -o head.bin "$UPSTREAM"
+          curl -fsSL --retry 3 --retry-delay 10 -r 0-4095 -o head.bin "$QQWRY"
+          curl -fsSL --retry 3 --retry-delay 10 -o ls.sha256sum "$LS_SUM"
           python3 - <<'PY'
           import json, os, struct
           d = open('head.bin', 'rb').read()
           n = struct.unpack_from('>I', d, 0)[0]
-          meta = json.loads(d[4:4 + n])
-          build = meta['build']
-          old = 0
+          build = json.loads(d[4:4 + n])['build']
+          ls_sha = open('ls.sha256sum').read().split()[0]
+          old_q, old_ls = 0, ''
           if os.path.exists('version.json'):
-              old = json.load(open('version.json')).get('source_build', 0)
+              v = json.load(open('version.json'))
+              s = v.get('sources', {})
+              old_q = s.get('qqwry.ipdb', {}).get('build', v.get('source_build', 0))
+              old_ls = s.get('Loyalsoldier/geoip', {}).get('sha256', '')
           force = os.environ.get('FORCE', 'false') == 'true' or os.environ.get('EVENT') == 'push'
-          changed = (build != old) or force
+          changed = (build != old_q) or (ls_sha != old_ls) or force
           with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
               f.write('changed=%s\n' % str(changed).lower())
-              f.write('build=%d\n' % build)
-          print('upstream build %d, last built %d, changed=%s' % (build, old, changed))
+              f.write('qbuild=%d\n' % build)
+              f.write('lssha=%s\n' % ls_sha)
+          print('qqwry build %d (was %d), Loyalsoldier sha %s (was %s), changed=%s'
+                % (build, old_q, ls_sha, old_ls or 'n/a', changed))
           PY
 
-      - name: Download upstream ipdb
+      - name: Download qqwry.ipdb
         if: steps.check.outputs.changed == 'true'
-        run: curl -fsSL --retry 3 --retry-delay 10 -o qqwry.ipdb "$UPSTREAM"
+        run: |
+          curl -fsSL --retry 3 --retry-delay 10 -o qqwry.ipdb "$QQWRY" || \
+          curl -fsSL --retry 3 --retry-delay 10 -o qqwry.ipdb \
+            "https://cdn.jsdelivr.net/gh/nmgliangwei/qqwry.ipdb@main/qqwry.ipdb"
 
-      - name: Build country-only datasets
+      - name: Download Loyalsoldier/geoip dat
         if: steps.check.outputs.changed == 'true'
-        run: python3 build.py --input qqwry.ipdb --out .
+        env:
+          LS_SHA: ${{ steps.check.outputs.lssha }}
+        run: |
+          curl -fsSL --retry 3 --retry-delay 10 -o ls-geoip.dat "$LS_DAT" || \
+          curl -fsSL --retry 3 --retry-delay 10 -o ls-geoip.dat \
+            "https://raw.githubusercontent.com/Loyalsoldier/geoip/release/geoip.dat"
+          echo "$LS_SHA  ls-geoip.dat" | sha256sum -c -
+
+      - name: Merge + dedup
+        if: steps.check.outputs.changed == 'true'
+        env:
+          LS_SHA: ${{ steps.check.outputs.lssha }}
+        run: python3 merge.py --qqwry qqwry.ipdb --loyalsoldier ls-geoip.dat --ls-sha "$LS_SHA" --out .
 
       - name: Verify protobuf and checksums
         if: steps.check.outputs.changed == 'true'
@@ -76,13 +100,14 @@ jobs:
       - name: Commit small artifacts
         if: steps.check.outputs.changed == 'true'
         env:
-          BUILD: ${{ steps.check.outputs.build }}
+          QBUILD: ${{ steps.check.outputs.qbuild }}
+          LS_SHA: ${{ steps.check.outputs.lssha }}
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add version.json cn.txt geoip-only-cn-private.dat SHA256SUMS geoip.dat.sha256
           git diff --cached --quiet || {
-            git commit -m "sync upstream build $BUILD";
+            git commit -m "sync qqwry build $QBUILD + Loyalsoldier ${LS_SHA:0:12}";
             git push;
           }
 
@@ -90,13 +115,13 @@ jobs:
         if: steps.check.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          BUILD: ${{ steps.check.outputs.build }}
+          QBUILD: ${{ steps.check.outputs.qbuild }}
         run: |
           files="geoip.dat geoip.dat.sha256 geoip-only-cn-private.dat cn.txt version.json SHA256SUMS"
           if gh release view latest >/dev/null 2>&1; then
             gh release upload latest $files --clobber
           else
             gh release create latest $files \
-              --title 'Country-only GeoIP (rolling)' \
-              --notes "Generated from nmgliangwei/qqwry.ipdb build $BUILD. Only ISO country codes, IPv4 + IPv6."
+              --title 'Country-only GeoIP, merged (rolling)' \
+              --notes "Merged + deduped from nmgliangwei/qqwry.ipdb (build $QBUILD) and Loyalsoldier/geoip. ISO country codes only for qqwry data, IPv4 + IPv6."
           fi
