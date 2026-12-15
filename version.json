@@ -11,7 +11,7 @@
       "sha256": "51f2d65dc6427334235b09e1477963c087241d25f0c16bbf9da744d1f4b51013"
     }
   },
-  "generated_utc": "2026-12-15T22:27:53Z",
+  "generated_utc": "2026-12-15T23:41:34Z",
   "merge": "tag-wise union, overlapping/adjacent CIDRs merged",
   "source_integrity": "asserted: merged address set == union of both sources, for every tag and IP version (no address dropped, no gap swallowed)",
   "tags": [
@@ -333,6 +333,88 @@
     "cn.txt": {
       "size": 135954,
       "sha256": "e0889b7bf9a1f7755db1e6a0c4f6cca54bde431dfd466a5aa361b12dddd30ce0"
+    }
+  },
+  "aggregation": {
+    "method": "场景优先级 + RIR 权威兜底 + 人工修正表（非投票）",
+    "priority_domestic": [
+      "qqwry(纯真)",
+      "maxmind(Loyalsoldier)",
+      "rir"
+    ],
+    "priority_overseas": [
+      "maxmind(Loyalsoldier)",
+      "qqwry(纯真)",
+      "rir"
+    ],
+    "domestic_rule": "纯真或 RIR 判为 CN 的段按国内优先级，其余按国外优先级",
+    "corrections": "corrections.txt，force > 一切；remove 从指定 tag 剔除",
+    "rir_benchmark": "五家 RIR delegated（allocated/assigned），注册国口径",
+    "rir_files": [
+      "delegated-afrinic-latest",
+      "delegated-apnic-latest",
+      "delegated-arin-extended-latest",
+      "delegated-lacnic-latest",
+      "delegated-ripencc-latest"
+    ],
+    "rir_snapshot": "2019-09-11 (jsDelivr mirror snapshot; CI fetches live)",
+    "rir_fingerprint": "3af010e42532e308e09911d0b8524aff7dc4bb25ec45de66cfee804ca20d685a",
+    "review_queue": "review-queue.csv：多源国家判定不一致的网段，人工采纳或忽略",
+    "resolved_dat": "geoip-resolved.dat：国家 tag 互斥裁决版；服务 tag 原样保留",
+    "union_dat": "geoip.dat 仍是两源并集，语义与下载链接不变",
+    "service_tags": [
+      "cloudflare",
+      "cloudfront",
+      "cn-without-bgp",
+      "facebook",
+      "fastly",
+      "google",
+      "netflix",
+      "private",
+      "telegram",
+      "tor",
+      "twitter"
+    ],
+    "resolved_tags": 261,
+    "resolved_v4_cidrs": 578666,
+    "resolved_v6_cidrs": 492373,
+    "review_rows": 325101,
+    "correction_rules": 0
+  },
+  "accuracy": {
+    "sample_size": 200000,
+    "seed": 20261216,
+    "ip_version": 4,
+    "benchmark": "RIR delegated registry country (allocated/assigned)",
+    "note": "RIR cc 是注册国而非物理位置；跨境 hosting/anycast 会让所有源一起错。一致率的分母是「该源有国家标签且 RIR 也有标签」的样本。",
+    "sources": {
+      "qqwry": {
+        "sampled": 200000,
+        "comparable": 169629,
+        "agree": 159351,
+        "disagree": 10278,
+        "consistency": 93.94,
+        "no_label": 29800,
+        "rir_unknown": 571
+      },
+      "maxmind": {
+        "sampled": 200000,
+        "comparable": 167612,
+        "agree": 154342,
+        "disagree": 13270,
+        "consistency": 92.08,
+        "no_label": 31323,
+        "rir_unknown": 1065
+      },
+      "resolved": {
+        "sampled": 200000,
+        "comparable": 170929,
+        "agree": 157472,
+        "disagree": 13457,
+        "consistency": 92.13,
+        "no_label": 27956,
+        "rir_unknown": 1115
+      }
     }
   }
 }

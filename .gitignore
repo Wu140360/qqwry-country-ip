@@ -2,6 +2,10 @@ qqwry.ipdb
 head.bin
 ls-geoip.dat
 ls.sha256sum
+rir/
 __pycache__/
 *.pyc
 geoip.dat
+geoip-resolved.dat
+review-queue.csv
+review-queue.csv.gz

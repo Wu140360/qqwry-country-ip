@@ -77,23 +77,59 @@ def parse_geoip_dat(path):
     return entries
 
 
+def country_overlap(entries, bits):
+    """裁决版不变量：国家 tag 之间地址不重叠（服务 tag 允许重叠）。"""
+    ev = []
+    for t, cs in entries:
+        if len(t) != 2:
+            continue
+        for text, b in cs:
+            if b != bits:
+                continue
+            n = ipaddress.ip_network(text)
+            s, e = int(n.network_address), int(n.broadcast_address)
+            ev.append((s, 1, t)); ev.append((e + 1, -1, t))
+    ev.sort()
+    active = set(); cur = ev[0][0] if ev else 0; n = 0; i = 0
+    while i < len(ev):
+        pos = ev[i][0]
+        if pos > cur and len(active) >= 2:
+            n += pos - cur
+        while i < len(ev) and ev[i][0] == pos:
+            _, delta, t = ev[i]
+            if delta > 0: active.add(t)
+            else: active.discard(t)
+            i += 1
+        cur = pos
+    return n
+
+
 def main():
     path = sys.argv[1] if len(sys.argv) > 1 else 'geoip.dat'
     entries = parse_geoip_dat(path)
     tags = [t for t, _ in entries]
     assert len(tags) == len(set(tags)), 'duplicate tag (mosdns would overwrite one)'
     total = sum(len(c) for _, c in entries)
+    resolved = 'resolved' in os.path.basename(path)
     ver = json.load(open('version.json'))
-    if os.path.exists('cn.txt') and 'cn' in tags:
-        cn_dat = {c for t, cs in entries if t == 'cn' for c, _ in cs}
-        cn_txt = {l.strip() for l in open('cn.txt') if l.strip()}
-        assert cn_dat == cn_txt, 'cn tag does not match cn.txt (%d vs %d)' % (len(cn_dat), len(cn_txt))
-    if len(tags) == len(ver['tags']):
-        assert sorted(tags) == sorted(ver['tags']), 'tag list mismatch with version.json'
+    if not resolved:
+        if os.path.exists('cn.txt') and 'cn' in tags:
+            cn_dat = {c for t, cs in entries if t == 'cn' for c, _ in cs}
+            cn_txt = {l.strip() for l in open('cn.txt') if l.strip()}
+            assert cn_dat == cn_txt, 'cn tag does not match cn.txt (%d vs %d)' % (len(cn_dat), len(cn_txt))
+        if len(tags) == len(ver['tags']):
+            assert sorted(tags) == sorted(ver['tags']), 'tag list mismatch with version.json'
+        else:
+            assert set(tags) <= set(ver['tags']), 'unexpected tag'
     else:
-        assert set(tags) <= set(ver['tags']), 'unexpected tag'
-    print('%s: tags=%d cidrs=%d cn=%s private=%s' %
-          (path, len(tags), total, 'cn' in tags, 'private' in tags))
+        ov4 = country_overlap(entries, 32)
+        assert ov4 == 0, 'resolved: IPv4 country tags overlap on %d addresses' % ov4
+        ov6 = country_overlap(entries, 128)
+        assert ov6 == 0, 'resolved: IPv6 country tags overlap on %d addresses' % ov6
+        assert len(tags) == ver['aggregation']['resolved_tags'], 'resolved tag count mismatch'
+    print('%s: tags=%d cidrs=%d cn=%s private=%s%s' %
+          (path, len(tags), total, 'cn' in tags, 'private' in tags,
+           ' [country tags asserted mutually exclusive]' if resolved else ''))
     print('OK')
 
 

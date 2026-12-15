@@ -1,0 +1,36 @@
+{
+  "sample_size": 200000,
+  "seed": 20261216,
+  "ip_version": 4,
+  "benchmark": "RIR delegated registry country (allocated/assigned)",
+  "note": "RIR cc 是注册国而非物理位置；跨境 hosting/anycast 会让所有源一起错。一致率的分母是「该源有国家标签且 RIR 也有标签」的样本。",
+  "sources": {
+    "qqwry": {
+      "sampled": 200000,
+      "comparable": 169629,
+      "agree": 159351,
+      "disagree": 10278,
+      "consistency": 93.94,
+      "no_label": 29800,
+      "rir_unknown": 571
+    },
+    "maxmind": {
+      "sampled": 200000,
+      "comparable": 167612,
+      "agree": 154342,
+      "disagree": 13270,
+      "consistency": 92.08,
+      "no_label": 31323,
+      "rir_unknown": 1065
+    },
+    "resolved": {
+      "sampled": 200000,
+      "comparable": 170929,
+      "agree": 157472,
+      "disagree": 13457,
+      "consistency": 92.13,
+      "no_label": 27956,
+      "rir_unknown": 1115
+    }
+  }
+}

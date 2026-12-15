@@ -2,20 +2,22 @@ name: sync-country-geoip
 
 on:
   schedule:
-    # 上游 qqwry.ipdb 每周同步纯真，Loyalsoldier/geoip 每周四构建。
-    # 每天检查一次，无变化时只下载约 4 KiB。
+    # 洗库链：每天拉全源 + 抽样对账；无变化时只下载约 20 MiB 的 RIR 基准。
     - cron: '23 19 * * *'
   workflow_dispatch:
     inputs:
       force:
-        description: 'rebuild even if neither upstream changed'
+        description: 'rebuild even if no upstream changed'
         required: false
         default: 'false'
   push:
     paths:
       - 'build.py'
       - 'merge.py'
+      - 'aggregate.py'
+      - 'rir.py'
       - 'verify.py'
+      - 'corrections.txt'
       - '.github/workflows/build.yml'
 
 permissions:
@@ -32,10 +34,31 @@ jobs:
       QQWRY: https://raw.githubusercontent.com/nmgliangwei/qqwry.ipdb/main/qqwry.ipdb
       LS_DAT: https://cdn.jsdelivr.net/gh/Loyalsoldier/geoip@release/geoip.dat
       LS_SUM: https://cdn.jsdelivr.net/gh/Loyalsoldier/geoip@release/geoip.dat.sha256sum
+      RIR_MIRROR: https://cdn.jsdelivr.net/gh/ExodusVPN/ip-db@master/data
     steps:
       - uses: actions/checkout@v4
 
-      - name: Check both upstreams (4 KiB + 76 B)
+      # ---- 洗库链 1/5：每天拉全源，五家 RIR delegated 权威基准 ----
+      - name: Fetch RIR delegated stats
+        run: |
+          mkdir -p rir
+          for spec in \
+            "apnic|https://ftp.apnic.net/pub/stats/apnic/delegated-apnic-latest|delegated-apnic-latest" \
+            "ripencc|https://ftp.ripe.net/pub/stats/ripencc/delegated-ripencc-latest|delegated-ripencc-latest" \
+            "arin|https://ftp.arin.net/pub/stats/arin/delegated-arin-extended-latest|delegated-arin-extended-latest" \
+            "lacnic|https://ftp.lacnic.net/pub/stats/lacnic/delegated-lacnic-latest|delegated-lacnic-latest" \
+            "afrinic|https://ftp.afrinic.net/pub/stats/afrinic/delegated-afrinic-latest|delegated-afrinic-latest"; do
+            name=${spec##*|}; url=$(echo "$spec" | cut -d'|' -f2)
+            if ! curl -fsSL --retry 2 --retry-delay 10 -m 300 -o "rir/$name" "$url"; then
+              echo "official RIR fetch failed for $name, using jsDelivr mirror"
+              curl -fsSL --retry 3 --retry-delay 10 -m 300 -o "rir/$name" "$RIR_MIRROR/$name"
+            fi
+            test -s "rir/$name"
+            echo "$name $(stat -c%s rir/$name) bytes"
+          done
+
+      # ---- 洗库链 2/5：检查三个上游，任一变化才重建 ----
+      - name: Check upstreams (4 KiB + 76 B + RIR fingerprint)
         id: check
         env:
           FORCE: ${{ inputs.force }}
@@ -44,32 +67,39 @@ jobs:
           curl -fsSL --retry 3 --retry-delay 10 -r 0-4095 -o head.bin "$QQWRY"
           curl -fsSL --retry 3 --retry-delay 10 -o ls.sha256sum "$LS_SUM"
           python3 - <<'PY'
-          import json, os, struct
+          import hashlib, json, os, struct
           d = open('head.bin', 'rb').read()
           n = struct.unpack_from('>I', d, 0)[0]
           build = json.loads(d[4:4 + n])['build']
           ls_sha = open('ls.sha256sum').read().split()[0]
-          old_q, old_ls = 0, ''
+          h = hashlib.sha256()
+          for name in sorted(os.listdir('rir')):
+              if name.startswith('delegated-'):
+                  h.update(open('rir/' + name, 'rb').read())
+          rir_fp = h.hexdigest()
+          old_q, old_ls, old_rir = 0, '', ''
           if os.path.exists('version.json'):
               v = json.load(open('version.json'))
               s = v.get('sources', {})
               old_q = s.get('qqwry.ipdb', {}).get('build', v.get('source_build', 0))
               old_ls = s.get('Loyalsoldier/geoip', {}).get('sha256', '')
+              old_rir = v.get('aggregation', {}).get('rir_fingerprint', '')
           force = os.environ.get('FORCE', 'false') == 'true' or os.environ.get('EVENT') == 'push'
-          changed = (build != old_q) or (ls_sha != old_ls) or force
+          changed = (build != old_q) or (ls_sha != old_ls) or (rir_fp != old_rir) or force
           with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
               f.write('changed=%s\n' % str(changed).lower())
               f.write('qbuild=%d\n' % build)
               f.write('lssha=%s\n' % ls_sha)
-          print('qqwry build %d (was %d), Loyalsoldier sha %s (was %s), changed=%s'
-                % (build, old_q, ls_sha, old_ls or 'n/a', changed))
+          print('qqwry %d (was %d), Loyalsoldier %s (was %s), RIR %s (was %s), changed=%s'
+                % (build, old_q, ls_sha, old_ls or 'n/a',
+                   rir_fp[:12], old_rir[:12] or 'n/a', changed))
           PY
 
       - name: Download qqwry.ipdb
         if: steps.check.outputs.changed == 'true'
         run: |
-          curl -fsSL --retry 3 --retry-delay 10 -o qqwry.ipdb "$QQWRY" || \
-          curl -fsSL --retry 3 --retry-delay 10 -o qqwry.ipdb \
+          curl -fsSL --retry 3 --retry-delay 10 -m 900 -o qqwry.ipdb "$QQWRY" || \
+          curl -fsSL --retry 3 --retry-delay 10 -m 900 -o qqwry.ipdb \
             "https://cdn.jsdelivr.net/gh/nmgliangwei/qqwry.ipdb@main/qqwry.ipdb"
 
       - name: Download Loyalsoldier/geoip dat
@@ -77,25 +107,37 @@ jobs:
         env:
           LS_SHA: ${{ steps.check.outputs.lssha }}
         run: |
-          curl -fsSL --retry 3 --retry-delay 10 -o ls-geoip.dat "$LS_DAT" || \
-          curl -fsSL --retry 3 --retry-delay 10 -o ls-geoip.dat \
+          curl -fsSL --retry 3 --retry-delay 10 -m 900 -o ls-geoip.dat "$LS_DAT" || \
+          curl -fsSL --retry 3 --retry-delay 10 -m 900 -o ls-geoip.dat \
             "https://raw.githubusercontent.com/Loyalsoldier/geoip/release/geoip.dat"
           echo "$LS_SHA  ls-geoip.dat" | sha256sum -c -
 
-      - name: Merge + dedup
+      # ---- 洗库链 3/5：并集版（语义与下载链接不变） ----
+      - name: Merge + dedup (union version)
         if: steps.check.outputs.changed == 'true'
         env:
           LS_SHA: ${{ steps.check.outputs.lssha }}
         run: python3 merge.py --qqwry qqwry.ipdb --loyalsoldier ls-geoip.dat --ls-sha "$LS_SHA" --out .
+
+      # ---- 洗库链 4/5：多源聚合（优先级裁决 + RIR 对账 + 修正表 + 待核对队列） ----
+      - name: Multi-source aggregation
+        if: steps.check.outputs.changed == 'true'
+        run: |
+          python3 aggregate.py --qqwry qqwry.ipdb --loyalsoldier ls-geoip.dat \
+            --rir-dir rir --corrections corrections.txt --out . --rir-date "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          gzip -k -f review-queue.csv
 
       - name: Verify protobuf and checksums
         if: steps.check.outputs.changed == 'true'
         run: |
           python3 verify.py geoip.dat
           python3 verify.py geoip-only-cn-private.dat
+          python3 verify.py geoip-resolved.dat
           sha256sum -c SHA256SUMS
           sha256sum -c geoip.dat.sha256
-          ls -lh geoip.dat geoip-only-cn-private.dat cn.txt
+          sha256sum -c geoip-resolved.dat.sha256
+          ls -lh geoip.dat geoip-resolved.dat geoip-only-cn-private.dat cn.txt \
+                 accuracy.json review-queue.csv.gz
 
       - name: Commit small artifacts
         if: steps.check.outputs.changed == 'true'
@@ -105,23 +147,27 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add version.json cn.txt geoip-only-cn-private.dat SHA256SUMS geoip.dat.sha256
+          git add version.json accuracy.json cn.txt geoip-only-cn-private.dat \
+                  SHA256SUMS geoip.dat.sha256 geoip-resolved.dat.sha256
           git diff --cached --quiet || {
-            git commit -m "sync qqwry build $QBUILD + Loyalsoldier ${LS_SHA:0:12}";
+            git commit -m "sync qqwry build $QBUILD + Loyalsoldier ${LS_SHA:0:12} + RIR aggregation";
             git push;
           }
 
+      # ---- 洗库链 5/5：发布 ----
       - name: Publish rolling release "latest"
         if: steps.check.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           QBUILD: ${{ steps.check.outputs.qbuild }}
         run: |
-          files="geoip.dat geoip.dat.sha256 geoip-only-cn-private.dat cn.txt version.json SHA256SUMS"
+          files="geoip.dat geoip.dat.sha256 geoip-resolved.dat geoip-resolved.dat.sha256 \
+                 geoip-only-cn-private.dat cn.txt version.json accuracy.json \
+                 SHA256SUMS review-queue.csv.gz"
           if gh release view latest >/dev/null 2>&1; then
             gh release upload latest $files --clobber
           else
             gh release create latest $files \
-              --title 'Country-only GeoIP, merged (rolling)' \
-              --notes "Merged + deduped from nmgliangwei/qqwry.ipdb (build $QBUILD) and Loyalsoldier/geoip. ISO country codes only for qqwry data, IPv4 + IPv6."
+              --title 'Multi-source country GeoIP (rolling)' \
+              --notes "Aggregated from qqwry.ipdb (build $QBUILD), Loyalsoldier/geoip and five RIR delegated registries. IPv4 + IPv6, country-level tags."
           fi
