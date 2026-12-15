@@ -38,6 +38,8 @@ plugins:
 
 如果你的分流需要按国家区分（例如 `provider:geoip:jp`），改用 Release 里的全量 `geoip.dat`。
 
+> 替换前先确认配置里只用到 `provider:geoip:cn` 和 `provider:geoip:private`。极简版不含 `telegram`、`cloudflare` 等 ASN / 服务类别 tag；全量版也只有国家 tag，如果配置里用到了这类类别，需要另外补一份对应的规则文件。
+
 想用纯文本列表做 ipset / 排除内网：
 
 ```yaml
