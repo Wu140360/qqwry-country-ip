@@ -20,6 +20,16 @@
 
 对比：纯真原库 41.8 MB、Loyalsoldier `geoip.dat` 16.6 MB；合并去重后全量 14.1 MB（949,699 条 CIDR，反而比单用 Loyalsoldier 更小），分流极简版 120 KB。
 
+### 为什么加了数据反而变小？
+
+不是删东西，是**表示效率提升**，且每次构建都有断言保证：
+
+- 261 个 tag 与 Loyalsoldier 原版完全一致，服务类别条数一条没动（`cloudflare` 899、`google` 6681、`cn-without-bgp` 13417 全部原样）；`cn` 反而从 5,431 条涨到 8,514 条（纯真补进了新段）。
+- Loyalsoldier 原版自身**没有冗余**：1,072,705 条 CIDR 单独归并后仍是 1,072,705 条。变小不是"清了脏数据"。
+- 真正原因是**纯真的数据填补了 Loyalsoldier 区间之间的碎片空隙**，并集连成更大的连续块，可以用更少、更粗的 CIDR 表示同样的地址集合。以 `us` 为例：IPv4 原版 131,615 条 CIDR，纯真 `us` 有 48,450 个区间，并集后只剩 42,410 个连续区间，拆成 91,669 条 CIDR —— 比原版少约 4 万条；IPv6 同理 118,522 → 65,847 条。
+- 少掉的 123,006 条 CIDR 里 111,725 条是 IPv6（每条 protobuf 编码约 21 字节），光这项就省约 2.35 MB，与实际 2.57 MB 的差额吻合。
+- `merge.py` 内置 `assert_exact_union()`：对**每个 tag × IPv4/IPv6** 逐一比对，要求"合并版地址集合"与"两源并集地址集合"的排序不交叠区间列表完全相等，否则直接构建失败。既不会漏地址，也不会把 CN 段之间的空隙吞进去造成误判。`version.json` 的 `source_integrity` 字段记录了这条断言。
+
 格式：v2ray / mosdns 的 `GeoIPList` protobuf（`CIDR{bytes ip=1; uint32 prefix=2}`、`GeoIP{string country_code=1; repeated CIDR cidr=2}`），IPv4 条目 4 字节、IPv6 条目 16 字节。已用纯标准库 protobuf 解码器校验每一个 CIDR 的对齐性、tag 唯一性，以及 `cn` tag 与 `cn.txt` 完全一致；纯真单源部分还抽样比对过上游 ipdb 查询结果（CN 800 个样本、非 CN 1528 个样本，零误差）。
 
 ## 在 mosdns 里替换自带 geoip

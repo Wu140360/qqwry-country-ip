@@ -11,8 +11,9 @@
       "sha256": "51f2d65dc6427334235b09e1477963c087241d25f0c16bbf9da744d1f4b51013"
     }
   },
-  "generated_utc": "2026-12-15T22:16:12Z",
+  "generated_utc": "2026-12-15T22:27:02Z",
   "merge": "tag-wise union, overlapping/adjacent CIDRs merged",
+  "source_integrity": "asserted: merged address set == union of both sources, for every tag and IP version (no address dropped, no gap swallowed)",
   "tags": [
     "ad",
     "ae",

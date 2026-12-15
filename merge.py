@@ -121,6 +121,35 @@ def sorted_ranges(cidrs, bits):
                          for n, p, b in cidrs if b == bits])
 
 
+def assert_exact_union(merged, q, l):
+    """Hard guarantee: merged == union of both sources, address for address.
+
+    For every tag and IP version, the sorted disjoint range sets must be
+    identical -- no address dropped, and no gap accidentally swallowed.
+    This is checked on every build so a future refactor cannot silently
+    shrink the dataset.
+    """
+    tags = sorted(set(merged) | set(q) | set(l) | {'private'})
+    for tag in tags:
+        for bits in (32, 128):
+            src = [(s, e) for b, s, e in q.get(tag, []) if b == bits]
+            src += [(s, e) for b, s, e in l.get(tag, []) if b == bits]
+            if tag == 'private':
+                src += [(s, e) for b, s, e in private_ranges() if b == bits]
+            u = merge_ranges(src)
+            m = sorted_ranges(merged[tag], bits)
+            if u != m:
+                for i in range(max(len(u), len(m))):
+                    a = u[i] if i < len(u) else None
+                    b = m[i] if i < len(m) else None
+                    if a != b:
+                        raise AssertionError(
+                            'address set changed: tag=%s v%d at range %d union=%s merged=%s'
+                            % (tag, bits, i, a, b))
+                raise AssertionError('address set changed: tag=%s v%d' % (tag, bits))
+    return len(tags)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--qqwry', default='qqwry.ipdb')
@@ -144,6 +173,10 @@ def main():
         if tag == 'private':
             rs += private_ranges()
         merged[tag] = dedup_tag(rs)
+
+    checked = assert_exact_union(merged, q, l)
+    print('[check] %d tags x 2 IP versions: merged address set == union of both sources'
+          % checked, file=sys.stderr)
 
     # conflict report: how much of `cn` is also claimed by service/CDN lists
     cn4, cn6 = sorted_ranges(merged['cn'], 32), sorted_ranges(merged['cn'], 128)
@@ -186,6 +219,8 @@ def main():
         'generated_utc': datetime.datetime.now(datetime.timezone.utc)
                          .strftime('%Y-%m-%dT%H:%M:%SZ'),
         'merge': 'tag-wise union, overlapping/adjacent CIDRs merged',
+        'source_integrity': 'asserted: merged address set == union of both sources, '
+                            'for every tag and IP version (no address dropped, no gap swallowed)',
         'tags': all_tags,
         'countries': countries,
         'service_tags': extra,
