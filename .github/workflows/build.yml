@@ -1,0 +1,103 @@
+name: sync-country-geoip
+
+on:
+  schedule:
+    # upstream publishes weekly (UTC Wednesday afternoon); check daily,
+    # only 4 KiB is fetched when nothing changed.
+    - cron: '23 19 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'rebuild even if the upstream build timestamp is unchanged'
+        required: false
+        default: 'false'
+  push:
+    paths:
+      - 'build.py'
+      - 'verify.py'
+      - '.github/workflows/build.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-country-geoip
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      UPSTREAM: https://raw.githubusercontent.com/nmgliangwei/qqwry.ipdb/main/qqwry.ipdb
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check upstream build timestamp (HTTP Range, 4 KiB)
+        id: check
+        env:
+          FORCE: ${{ inputs.force }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          curl -fsSL --retry 3 --retry-delay 10 -r 0-4095 -o head.bin "$UPSTREAM"
+          python3 - <<'PY'
+          import json, os, struct
+          d = open('head.bin', 'rb').read()
+          n = struct.unpack_from('>I', d, 0)[0]
+          meta = json.loads(d[4:4 + n])
+          build = meta['build']
+          old = 0
+          if os.path.exists('version.json'):
+              old = json.load(open('version.json')).get('source_build', 0)
+          force = os.environ.get('FORCE', 'false') == 'true' or os.environ.get('EVENT') == 'push'
+          changed = (build != old) or force
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
+              f.write('changed=%s\n' % str(changed).lower())
+              f.write('build=%d\n' % build)
+          print('upstream build %d, last built %d, changed=%s' % (build, old, changed))
+          PY
+
+      - name: Download upstream ipdb
+        if: steps.check.outputs.changed == 'true'
+        run: curl -fsSL --retry 3 --retry-delay 10 -o qqwry.ipdb "$UPSTREAM"
+
+      - name: Build country-only datasets
+        if: steps.check.outputs.changed == 'true'
+        run: python3 build.py --input qqwry.ipdb --out .
+
+      - name: Verify protobuf and checksums
+        if: steps.check.outputs.changed == 'true'
+        run: |
+          python3 -m pip install --quiet protobuf
+          python3 verify.py geoip.dat
+          python3 verify.py geoip-only-cn-private.dat
+          sha256sum -c SHA256SUMS
+          sha256sum -c geoip.dat.sha256
+          ls -lh geoip.dat geoip-only-cn-private.dat cn.txt
+
+      - name: Commit small artifacts
+        if: steps.check.outputs.changed == 'true'
+        env:
+          BUILD: ${{ steps.check.outputs.build }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add version.json cn.txt geoip-only-cn-private.dat SHA256SUMS geoip.dat.sha256
+          git diff --cached --quiet || {
+            git commit -m "sync upstream build $BUILD";
+            git push;
+          }
+
+      - name: Publish rolling release "latest"
+        if: steps.check.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD: ${{ steps.check.outputs.build }}
+        run: |
+          files="geoip.dat geoip.dat.sha256 geoip-only-cn-private.dat cn.txt version.json SHA256SUMS"
+          if gh release view latest >/dev/null 2>&1; then
+            gh release upload latest $files --clobber
+          else
+            gh release create latest $files \
+              --title 'Country-only GeoIP (rolling)' \
+              --notes "Generated from nmgliangwei/qqwry.ipdb build $BUILD. Only ISO country codes, IPv4 + IPv6."
+          fi
