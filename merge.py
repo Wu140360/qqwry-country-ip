@@ -36,6 +36,7 @@ from build import (IPDB, PRIVATE, merge_ranges, range_to_cidrs,
                    write_geoip_dat, sha256)
 from verify import fields
 from sources import load_dir as load_extra_sources, UPDATES
+from ip2region import load_dir as load_ip2region
 
 
 # --------------------------------------------------------------------------
@@ -167,6 +168,9 @@ def main():
     ap.add_argument('--ls-sha', default='', help='sha256 of upstream geoip.dat')
     ap.add_argument('--sources-dir', default='sources',
                     help='dir with <name>-ipv4.csv / <name>-ipv6.csv')
+    ap.add_argument('--ip2region-dir', default='',
+                    help='optional: emits geoip-with-ip2region.dat (full 8-source union); '
+                         'core geoip.dat / lite edition are NOT affected')
     ap.add_argument('--out', default='.')
     args = ap.parse_args()
     os.makedirs(args.out, exist_ok=True)
@@ -211,6 +215,33 @@ def main():
     write_geoip_dat(os.path.join(args.out, 'geoip.dat'), merged.items())
     lite = {t: merged[t] for t in ('cn', 'private')}
     write_geoip_dat(os.path.join(args.out, 'geoip-only-cn-private.dat'), lite.items())
+
+    # ---------- optional: full union INCLUDING ip2region, as a separate file.
+    # ip2region 的 CN 段比其它源宽约 6400 万 IPv4 地址，且这些地址几乎全被
+    # 其它源标为 hk/tw/sg/jp/us —— 直接并进核心 cn tag 会让分流误判。
+    # 因此只给一个显式可选的产物，不改动任何既有下载链接的语义。
+    with_ip2 = None
+    if args.ip2region_dir and os.path.isdir(args.ip2region_dir):
+        ip2, ip2_info = load_ip2region(args.ip2region_dir, valid_cc=valid_cc)
+        if ip2:
+            full_sources = collections.OrderedDict(sources)
+            full_sources['ip2region'] = ip2
+            tags2 = sorted(set().union(*[set(d) for d in full_sources.values()]) | {'private'})
+            with_ip2 = collections.OrderedDict()
+            for tag in tags2:
+                rs = []
+                for d in full_sources.values():
+                    rs.extend(d.get(tag, []))
+                if tag == 'private':
+                    rs += private_ranges()
+                with_ip2[tag] = dedup_tag(rs)
+            assert_exact_union(with_ip2, full_sources)
+            write_geoip_dat(os.path.join(args.out, 'geoip-with-ip2region.dat'),
+                            with_ip2.items())
+            with open(os.path.join(args.out, 'geoip-with-ip2region.dat.sha256'),
+                      'w', encoding='utf-8') as f:
+                p = os.path.join(args.out, 'geoip-with-ip2region.dat')
+                f.write('%s  geoip-with-ip2region.dat\n' % sha256(p))
 
     cn_txt = os.path.join(args.out, 'cn.txt')
     with open(cn_txt, 'w', encoding='utf-8') as f:
@@ -259,6 +290,13 @@ def main():
         'v6_cidrs': n_v6,
         'cn_cidrs': len(merged['cn']),
         'cn_overlap_with_service_tags': conflicts,
+        'ip2region_union': ({'file': 'geoip-with-ip2region.dat',
+                             'tags': len(with_ip2), 'rows': ip2_info['rows'],
+                             'cidrs': sum(len(v) for v in with_ip2.values()),
+                             'extra_cn_cidrs': len(with_ip2['cn']) - len(merged['cn']),
+                             'note': '显式可选的全 8 源并集；ip2region 的 CN 段明显宽于其它源，'
+                                     '核心 geoip.dat 与极简版不含它'}
+                            if with_ip2 else None),
         'files': {k: {'size': os.path.getsize(os.path.join(args.out, k)),
                       'sha256': sha256(os.path.join(args.out, k))} for k in files},
     }

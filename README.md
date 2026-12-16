@@ -13,11 +13,34 @@
 | 5 | 同上 `geolite2-country` | MaxMind GeoLite2 Country 官方转换（与 #2 同源，但**每周两次**比 #2 的每周四更快） | 每周两次 | CC BY-SA 4.0 |
 | 6 | 同上 `dbip-country` | DB-IP IP-to-Country Lite，独立商业库精简版 | 月度 | CC BY 4.0 |
 | 7 | 同上 `iptoasn-country` | IPtoASN 的 ASN 注册国 | **每日** | PDDL 1.0 |
+| 8 | [lionsoul2014/ip2region](https://github.com/lionsoul2014/ip2region) `ipv4_source.txt` / `ipv6_source.txt` | 社区数据 + `[Data_Updates]` Issues + GPS/WIFI 定位等自定义数据，只取最后一段 ISO 国家码 | 不定期，但仓库活跃（2026-11-24 有数据提交） | Apache-2.0 OR MIT |
 | 基准 | 五家 RIR `delegated` | AFRINIC / APNIC / ARIN / LACNIC / RIPE NCC 的 `allocated`/`assigned`，**权威基准 + 兜底**，不进并集版 | 每日拉取 | 各 RIR / NRO 条款 |
 
-后 5 个统一走 [sapics/ip-location-db](https://github.com/sapics/ip-location-db) 的滚动 `latest` Release：一份 `start,end,country_code` 格式、逐文件 sha256 校验、无需账号或 license key，正好适合公开 CI 的洗库链。
+中间 5 个统一走 [sapics/ip-location-db](https://github.com/sapics/ip-location-db) 的滚动 `latest` Release：一份 `start,end,country_code` 格式、逐文件 sha256 校验、无需账号或 license key，正好适合公开 CI 的洗库链。ip2region 原始数据是 7 段 `start|end|Country|Province|City|ISP|iso-alpha2-code`，最后一段就是 ISO 国家码，省/市/ISP 全部丢弃，正好国家级。
 
-**为什么没纳入其它常见库**：IP2Location LITE 与 IPInfo 需要账号 token，公开 CI 里不可复现；`download.db-ip.com` 直链在 CI 网络里不稳定，且 sapics 已提供其 CC BY 4.0 转换版；[ip2region](https://github.com/lionsoul2014/ip2region) 是城市级中文库、官方明确写「不定期更新」，国家码还要额外映射，不符合"活跃 + 国家级"的定位。
+**为什么没纳入其它常见库**：IP2Location LITE 与 IPInfo 需要账号 token，公开 CI 里不可复现；`download.db-ip.com` 直链在 CI 网络里不稳定，且 sapics 已提供其 CC BY 4.0 转换版。
+
+### ip2region 为什么单独隔离
+
+它是这批源里**唯一带设备定位信号**（GPS/WIFI）的独立血缘，对加权投票很有价值；但它的 CN 段明显比其它源宽，直接混进布尔并集会放大误判。本地实测（IPv4）：
+
+| 指标 | 值 |
+| --- | --- |
+| ip2region 的 `cn` 段 | 423,638,711 个地址（9.86% IPv4 空间） |
+| 其它 7 源的 `cn` 段 | 约 2.85–3.53 亿（约 7–8%） |
+| **ip2region 独有**（其它源都没有） | **63,927,570 个地址**（占其 cn 的 15.09%） |
+| 这些独有段在其它源里的标签 | 几乎全是 `tw` / `hk` / `sg` / `jp` / `us`，**不是"未覆盖"** |
+| ip2region 对 RIR 一致率 | 90.88%（本地 2019 基准；线上见 accuracy.json） |
+
+也就是说这 6400 万地址不是补覆盖，而是**其它源一致认为不是 CN、只有 ip2region 判成 CN** 的段。如果无脑并进 `cn` tag，mosdns 分流会把这批亚太/美国 IP 误判成国内走直连——正好打在你最在意的地方。
+
+所以采取隔离策略：
+
+- **投票版**（`geoip-resolved.dat` / `geoip-resolved-priority.dat`）：ip2region 作为第 5 个独立血缘家族参与，只有 1 票，天然被其它源制衡，还能利用 GPS/WIFI 定位信号。
+- **核心并集版**（`geoip.dat` / 极简版）：仍是 7 源，语义与下载链接一个字没动。
+- **可选全并集**（`geoip-with-ip2region.dat`）：显式 8 源全并集，给确实想要"最宽集合"的场景，附带明确的 cn 扩张说明。
+
+CI 用 `actions/cache` 按 git blob sha 缓存这 113 MB 原始数据，未更新时零下载。
 
 聚合方法论参考《[踩坑记：免费 IP 归属地接口被限流后，我们自建了一个多源聚合查询服务](https://bbs.7ehl.com/thread-34-1-2.html#1)》：**多源"聚合"不等于投票**，而是「分场景取信 + 权威兜底 + 人工修正表 + 不确定性显性化 + 洗库链」。
 
@@ -29,6 +52,7 @@
 | `geoip.dat` | **并集版**：同名 tag 取全部源并集，重叠/相邻网段归并去重。261 个 tag（250 国家 + 11 服务/特殊类别） | [Release 固定链接](https://github.com/Wu140360/qqwry-country-ip/releases/latest/download/geoip.dat) |
 | `geoip-resolved.dat` | **投票裁决版**（默认推荐）：血缘分组加权投票，国家 tag 互斥，服务 tag 原样保留 | [Release 固定链接](https://github.com/Wu140360/qqwry-country-ip/releases/latest/download/geoip-resolved.dat) |
 | `geoip-resolved-priority.dat` | **旧字典序优先级版**（可选）：对 RIR 一致率更高，但整体判定锚向注册国。看重贴近 RIR 口径时选用 | [Release 固定链接](https://github.com/Wu140360/qqwry-country-ip/releases/latest/download/geoip-resolved-priority.dat) |
+| `geoip-with-ip2region.dat` | **全 8 源并集**（可选，慎用）：把 ip2region 也并进来，`cn` 段会多出约 6400 万 IPv4 地址。核心 `geoip.dat` 不含它 | [Release 固定链接](https://github.com/Wu140360/qqwry-country-ip/releases/latest/download/geoip-with-ip2region.dat) |
 | `cn.txt` | 并集版的 CN CIDR 纯文本，给 `ip_set` 或其它工具 | [raw](https://raw.githubusercontent.com/Wu140360/qqwry-country-ip/main/cn.txt) |
 | `accuracy.json` | RIR 权威基准抽样对账报告（各源一致率） | [raw](https://raw.githubusercontent.com/Wu140360/qqwry-country-ip/main/accuracy.json) |
 | `review-queue.csv.gz` | 待核对队列：任意两源国家判定不一致的网段 | [Release 固定链接](https://github.com/Wu140360/qqwry-country-ip/releases/latest/download/review-queue.csv.gz) |
@@ -61,8 +85,9 @@
 | sapics | `user_country`, `server_country` | 1.0（各 0.5） | 同为 RIR/BGP/geofeed 汇编 |
 | cz88 | `qqwry` | 1.0 | 纯真 / CZ88 |
 | dbip | `dbip` | 1.0 | DB-IP 商业库精简版 |
+| ip2region | `ip2region` | 1.0 | 社区 + Issues + GPS/WIFI 定位，唯一带设备定位信号 |
 
-**弃权**：`iptoasn`（ASN 注册国）与 RIR 基准同源，参与投票属循环论证——它对账拿到 95.55% 看似很高，其实是拿自己跟自己比。二者仍并入并集扩大覆盖，但**不投票**，RIR 只在所有投票源都弃权时作最后兜底。服务/特殊类别（`cloudflare`、`google`、`telegram`、`cn-without-bgp`、`private` 等 11 个）不参与国家裁决，原样保留多标签语义。
+**弃权**：`iptoasn`（ASN 注册国）与 RIR 基准同源，参与投票属循环论证——它对账拿到 95.55% 看似很高，其实是拿自己跟自己比。二者仍在全并集里扩大覆盖，但**不投票**，RIR 只在所有投票源都弃权时作最后兜底。5 个家族各 1 票，ip2region 的 CN 过度标注会被其它 4 票制衡。服务/特殊类别（`cloudflare`、`google`、`telegram`、`cn-without-bgp`、`private` 等 11 个）不参与国家裁决，原样保留多标签语义。
 
 保留一个**弱化的、显式的**场景先验：国内段（纯真或 RIR 判 CN）给 cz88 家族权重 ×1.5，而不是把它强制置顶。这是写在源码里的可调常量（`DOMESTIC_BOOST`），不是数据推导的结论，`version.json` 里也记了。平票按 tag 字典序裁决，保证构建完全可复现。
 
@@ -157,7 +182,7 @@ plugins:
 
 ## 自动更新
 
-- `.github/workflows/build.yml` 每天 UTC 19:23 检查全部上游：纯真用 4 KiB 的 HTTP Range 读 ipdb 元数据 `build` 时间戳，Loyalsoldier 用 76 字节的 `geoip.dat.sha256sum`，RIR 用五份 delegated 的合并指纹，sapics 用 10 份 CSV 的合并指纹。全部没变就空跑。
+- `.github/workflows/build.yml` 每天 UTC 19:23 检查全部上游：纯真用 4 KiB 的 HTTP Range 读 ipdb 元数据 `build` 时间戳，Loyalsoldier 用 76 字节的 `geoip.dat.sha256sum`，RIR 用五份 delegated 的合并指纹，sapics CSV + ip2region 原始数据用合并指纹（并用 git blob sha 做缓存 key，未更新零下载）。全部没变就空跑。
 - 任一变化即下载全量 → `merge.py` 并集去重（含全源并集等价断言）→ `aggregate.py` 血缘加权投票 + RIR 审计对账 + 修正表 + 待核对队列 + 方法对比 → `verify.py` 校验 protobuf / 互斥性 / sha256 → 提交小文件 → 刷新 `latest` Release。sapics 资产下载失败时自动退回其 git tag 镜像，并跳过缺失源而不是让构建挂掉。
 - 也可以到 Actions 页手动 `Run workflow`，勾选 `force` 无视时间戳强制重建。
 - 构建与推送使用 Actions 自带的 `GITHUB_TOKEN`，仓库里**不需要、也不应存放任何个人访问令牌**。

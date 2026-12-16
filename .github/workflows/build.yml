@@ -17,6 +17,7 @@ on:
       - 'aggregate.py'
       - 'rir.py'
       - 'sources.py'
+      - 'ip2region.py'
       - 'verify.py'
       - 'corrections.txt'
       - '.github/workflows/build.yml'
@@ -87,7 +88,49 @@ jobs:
           echo "downloaded: $(ls sources/*.csv 2>/dev/null | wc -l) CSV files"
           du -sh sources
 
-      # ---- 洗库链 3/6：检查全部上游，任一变化才重建 ----
+      # ---- 洗库链 3/7：ip2region 原始数据（113 MB，按 blob sha 缓存） ----
+      - name: Resolve ip2region blob shas
+        id: ip2sha
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+          r = urllib.request.Request(
+              'https://api.github.com/repos/lionsoul2014/ip2region/git/trees/master?recursive=1',
+              headers={'Authorization': 'Bearer ' + os.environ['GH_TOKEN'],
+                       'Accept': 'application/vnd.github+json', 'User-Agent': 'yuanbao'})
+          d = json.load(urllib.request.urlopen(r, timeout=60))
+          shas = {x['path']: x['sha'] for x in d['tree']}
+          v4 = shas['data/ipv4_source.txt']; v6 = shas['data/ipv6_source.txt']
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
+              f.write('sha=%s%s\n' % (v4[:16], v6[:16]))
+              f.write('v4=%s\nv6=%s\n' % (v4, v6))
+          print('ip2region blobs', v4[:12], v6[:12])
+          PY
+
+      - uses: actions/cache@v4
+        id: ip2cache
+        with:
+          path: ip2region
+          key: ip2region-${{ steps.ip2sha.outputs.sha }}
+
+      - name: Download ip2region raw data
+        if: steps.ip2cache.outputs.cache-hit != 'true'
+        env:
+          IP2R_BASE: https://raw.githubusercontent.com/lionsoul2014/ip2region/master/data
+        run: |
+          mkdir -p ip2region
+          for f in ipv4_source.txt ipv6_source.txt; do
+            curl -fsSL --retry 3 --retry-delay 10 -m 900 -o "ip2region/$f" "$IP2R_BASE/$f" || \
+            curl -fsSL --retry 3 --retry-delay 10 -m 900 -o "ip2region/$f" \
+              "https://cdn.jsdelivr.net/gh/lionsoul2014/ip2region@master/data/$f"
+            test -s "ip2region/$f"
+            echo "$f $(stat -c%s ip2region/$f) bytes"
+          done
+          du -sh ip2region
+
+      # ---- 洗库链 4/7：检查全部上游，任一变化才重建 ----
       - name: Check upstreams (4 KiB + 76 B + fingerprints)
         id: check
         env:
@@ -111,7 +154,10 @@ jobs:
                              if x.startswith('delegated-'))
           src_files = sorted('sources/' + x for x in os.listdir('sources')
                              if x.endswith('.csv'))
-          rir_fp, src_fp = fp(rir_files), fp(src_files)
+          if os.path.isdir('ip2region'):
+              src_files += sorted('ip2region/' + x for x in os.listdir('ip2region')
+                                  if x.endswith('.txt'))
+          rir_fp, src_fp = fp(rir_files), fp(sorted(src_files))
           old_q, old_ls, old_rir, old_src = 0, '', '', ''
           if os.path.exists('version.json'):
               v = json.load(open('version.json'))
@@ -151,22 +197,23 @@ jobs:
             "https://raw.githubusercontent.com/Loyalsoldier/geoip/release/geoip.dat"
           echo "$LS_SHA  ls-geoip.dat" | sha256sum -c -
 
-      # ---- 洗库链 4/6：并集版（语义与下载链接不变，只是源更多） ----
+      # ---- 洗库链 5/7：并集版（核心语义与下载链接不变） ----
       - name: Merge + dedup (union version)
         if: steps.check.outputs.changed == 'true'
         env:
           LS_SHA: ${{ steps.check.outputs.lssha }}
         run: |
           python3 merge.py --qqwry qqwry.ipdb --loyalsoldier ls-geoip.dat \
-            --ls-sha "$LS_SHA" --sources-dir sources --out .
+            --ls-sha "$LS_SHA" --sources-dir sources --ip2region-dir ip2region --out .
 
-      # ---- 洗库链 5/6：多源聚合（血缘加权投票 + RIR 审计 + 修正表 + 待核对队列） ----
+      # ---- 洗库链 6/7：多源聚合（血缘加权投票 + RIR 审计 + 修正表 + 待核对队列） ----
       - name: Weighted-vote aggregation
         if: steps.check.outputs.changed == 'true'
         run: |
           python3 aggregate.py --qqwry qqwry.ipdb --loyalsoldier ls-geoip.dat \
-            --sources-dir sources --rir-dir rir --corrections corrections.txt \
-            --weight-mode family --out . --rir-date "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            --sources-dir sources --ip2region-dir ip2region --rir-dir rir \
+            --corrections corrections.txt --weight-mode family \
+            --out . --rir-date "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           gzip -k -f review-queue.csv
 
       - name: Verify protobuf and checksums
@@ -176,12 +223,14 @@ jobs:
           python3 verify.py geoip-only-cn-private.dat
           python3 verify.py geoip-resolved.dat
           python3 verify.py geoip-resolved-priority.dat
+          python3 verify.py geoip-with-ip2region.dat
           sha256sum -c SHA256SUMS
           sha256sum -c geoip.dat.sha256
           sha256sum -c geoip-resolved.dat.sha256
           sha256sum -c geoip-resolved-priority.dat.sha256
-          ls -lh geoip.dat geoip-resolved.dat geoip-only-cn-private.dat cn.txt \
-                 accuracy.json review-queue.csv.gz
+          sha256sum -c geoip-with-ip2region.dat.sha256
+          ls -lh geoip.dat geoip-with-ip2region.dat geoip-resolved.dat \
+                 geoip-only-cn-private.dat cn.txt accuracy.json review-queue.csv.gz
 
       - name: Commit small artifacts
         if: steps.check.outputs.changed == 'true'
@@ -193,20 +242,21 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add version.json accuracy.json cn.txt geoip-only-cn-private.dat \
                   SHA256SUMS geoip.dat.sha256 geoip-resolved.dat.sha256 \
-                  geoip-resolved-priority.dat.sha256
+                  geoip-resolved-priority.dat.sha256 geoip-with-ip2region.dat.sha256
           git diff --cached --quiet || {
-            git commit -m "sync qqwry build $QBUILD + Loyalsoldier ${LS_SHA:0:12} + 7 sources + RIR aggregation";
+            git commit -m "sync qqwry build $QBUILD + Loyalsoldier ${LS_SHA:0:12} + 8 sources + RIR aggregation";
             git push;
           }
 
-      # ---- 洗库链 6/6：发布 ----
+      # ---- 洗库链 7/7：发布 ----
       - name: Publish rolling release "latest"
         if: steps.check.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           QBUILD: ${{ steps.check.outputs.qbuild }}
         run: |
-          files="geoip.dat geoip.dat.sha256 geoip-resolved.dat geoip-resolved.dat.sha256 \
+          files="geoip.dat geoip.dat.sha256 geoip-with-ip2region.dat \
+                 geoip-with-ip2region.dat.sha256 geoip-resolved.dat geoip-resolved.dat.sha256 \
                  geoip-resolved-priority.dat geoip-resolved-priority.dat.sha256 \
                  geoip-only-cn-private.dat cn.txt version.json accuracy.json \
                  SHA256SUMS review-queue.csv.gz"
@@ -215,5 +265,5 @@ jobs:
           else
             gh release create latest $files \
               --title 'Multi-source country GeoIP (rolling)' \
-              --notes "7 country-level IP sources in union, plus a lineage-family weighted-vote resolved edition. Five RIR delegated registries used for audit and fallback only. IPv4 + IPv6."
+              --notes "8 country-level IP sources with lineage-family weighted vote; 7 in the core union, ip2region isolated in an optional full-union file. Five RIR delegated registries used for audit and fallback only. IPv4 + IPv6."
           fi

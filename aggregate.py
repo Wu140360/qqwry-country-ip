@@ -64,15 +64,17 @@ from merge import qqwry_ranges
 from verify import fields
 from rir import load_dir
 from sources import load_dir as load_extra_sources, BENCHMARK_ALIGNED
+from ip2region import load_dir as load_ip2region
 
 # ---------------------------------------------------------------------------
 # 数据血缘分组：同家族共享一票，避免同源源重复计票
 # ---------------------------------------------------------------------------
 FAMILIES = collections.OrderedDict([
-    ('maxmind',  ['loyalsoldier', 'geolite2']),        # MaxMind GeoLite2 血缘
-    ('sapics',   ['user_country', 'server_country']),  # sapics RIR/BGP/geofeed 汇编
-    ('cz88',     ['qqwry']),                          # 纯真 / CZ88
-    ('dbip',     ['dbip']),                           # DB-IP 商业库精简版
+    ('maxmind',   ['loyalsoldier', 'geolite2']),       # MaxMind GeoLite2 血缘
+    ('sapics',    ['user_country', 'server_country']), # sapics RIR/BGP/geofeed 汇编
+    ('cz88',      ['qqwry']),                         # 纯真 / CZ88
+    ('dbip',      ['dbip']),                          # DB-IP 商业库精简版
+    ('ip2region', ['ip2region']),                     # 社区 + Issues + GPS/WIFI 定位
 ])
 DOMESTIC_BOOST = 1.5   # 国内场景对 cz88 家族的显式先验加成（可调，非数据推导）
 MARGIN_REVIEW = 0.26   # 低于此边际（平票或接近平票）的段优先人工核对
@@ -168,13 +170,17 @@ def load_corrections(path):
 # Sweep-line 裁决
 # --------------------------------------------------------------------------
 def build_events(by_src, bits):
+    """同一 (源, tag) 内先归并相邻/重叠区间再生成事件。
+
+    归并是等价变换（扫描线看到的活跃集合完全不变），但能把事件数从
+    ~890 万降到 ~340 万（IPv4），是让 8 源构建跑得进内存的关键。
+    """
     ev = []
     for src, tags in by_src.items():
         for tag, rs in tags.items():
-            for b, s, e in rs:
-                if b == bits:
-                    ev.append((s, 1, src, tag))
-                    ev.append((e + 1, -1, src, tag))
+            for s, e in merge_ranges([(s, e) for b, s, e in rs if b == bits]):
+                ev.append((s, 1, src, tag))
+                ev.append((e + 1, -1, src, tag))
     ev.sort()
     return ev
 
@@ -222,16 +228,24 @@ def decide_priority(active, domestic_order, overseas_order, ip_sources):
     return winner, ('cn' if domestic else 'non-cn'), disagree, labels, conflicting
 
 
-def resolve(sources, rir, forces, bits, review, weights, mode,
-            domestic_order=None, overseas_order=None):
-    """Return {tag: [(s,e)]} of disjoint ranges after arbitration (one IP version)."""
-    ip_sources = list(sources)
+def make_events(sources, rir, bits):
     by_src = {name: {t: [(b, s, e) for b, s, e in rs if b == bits]
                      for t, rs in d.items() if len(t) == 2}
               for name, d in sources.items()}
     by_src['rir'] = {t: [(b, s, e) for b, s, e in rs if b == bits]
                      for t, rs in rir.items() if len(t) == 2}
-    ev = build_events(by_src, bits)
+    return build_events(by_src, bits)
+
+
+def resolve(sources, rir, forces, bits, review, weights, mode,
+            domestic_order=None, overseas_order=None, ev=None):
+    """Return {tag: [(s,e)]} of disjoint ranges after arbitration (one IP version).
+
+    ev: 预构造的事件列表；两种裁决法复用同一份，避免重复构造占内存。
+    """
+    ip_sources = list(sources)
+    if ev is None:
+        ev = make_events(sources, rir, bits)
     # 修正表 force 的标签优先级最高，直接作为独立源参与
     fmap = {}
     for s, e, tag in forces[bits]:
@@ -431,6 +445,8 @@ def main():
     ap.add_argument('--corrections', default='corrections.txt')
     ap.add_argument('--out', default='.')
     ap.add_argument('--rir-date', default='')
+    ap.add_argument('--ip2region-dir', default='',
+                    help='dir with ipv4_source.txt / ipv6_source.txt; empty = skip')
     ap.add_argument('--weight-mode', choices=['family', 'rir'], default='family',
                     help='family = lineage-equal (recommended); rir = consistency-anchored')
     args = ap.parse_args()
@@ -445,6 +461,11 @@ def main():
     forces, removes, ncorr = load_corrections(args.corrections)
     sources = collections.OrderedDict([('qqwry', q), ('loyalsoldier', l)])
     sources.update(extra)
+    ip2_info = None
+    if args.ip2region_dir and os.path.isdir(args.ip2region_dir):
+        ip2, ip2_info = load_ip2region(args.ip2region_dir, valid_cc=valid_cc)
+        if ip2:
+            sources['ip2region'] = ip2
     print('[info] %d IP sources: %s; RIR %d countries; %d correction rules'
           % (len(sources), ', '.join(sources), len(rir), ncorr), file=sys.stderr)
 
@@ -468,18 +489,19 @@ def main():
     review = []
     voted = collections.defaultdict(list)
     priority_all = collections.defaultdict(list)
+    import gc
     for bits in (32, 128):
-        d = resolve(sources, rir, forces, bits, review, weights, 'vote')
+        ev = make_events(sources, rir, bits)
+        d = resolve(sources, rir, forces, bits, review, weights, 'vote', ev=ev)
         for t, rs in d.items():
             voted[t].extend((bits, s, e) for s, e in rs)
         del d
-        # 对比组：字典序优先级（等价于退化权重 1,0,0,...）
+        # 对比组：字典序优先级（等价于退化权重 1,0,0,...），复用同一事件列表
         d2 = resolve(sources, rir, forces, bits, [], weights, 'priority',
-                     domestic_order, overseas_order)
+                     domestic_order, overseas_order, ev=ev)
         for t, rs in d2.items():
             priority_all[t].extend((bits, s, e) for s, e in rs)
-        del d2
-        import gc
+        del d2, ev
         gc.collect()
     # flat_index 默认只取 IPv4，无需再单独保留一份 priority_v4
     cmp = method_comparison(voted, priority_all, ips)
@@ -522,11 +544,24 @@ def main():
         with open(os.path.join(args.rir_dir, name), 'rb') as rf:
             h.update(rf.read())
     rir_fp = h.hexdigest()
+    # 与 CI 的 check 步骤保持完全相同的口径：
+    # sources/*.csv + ip2region/*.txt，按相对路径排序后逐文件 update。
+    pairs = [(os.path.join(args.sources_dir, x), 'sources/' + x)
+             for x in os.listdir(args.sources_dir) if x.endswith('.csv')]
+    if args.ip2region_dir and os.path.isdir(args.ip2region_dir):
+        pairs += [(os.path.join(args.ip2region_dir, x), 'ip2region/' + x)
+                  for x in os.listdir(args.ip2region_dir) if x.endswith('.txt')]
     h2 = hashlib.sha256()
-    for i in extra_info.values():
-        for name in i['files']:
-            with open(os.path.join(args.sources_dir, name), 'rb') as rf:
-                h2.update(rf.read())
+    for path, _ in sorted(pairs, key=lambda t: t[1]):
+        with open(path, 'rb') as rf:
+            h2.update(rf.read())
+    ip2_fp = ''
+    if ip2_info:
+        h3 = hashlib.sha256()
+        for name in ip2_info['files']:
+            with open(os.path.join(args.ip2region_dir, name), 'rb') as rf:
+                h3.update(rf.read())
+        ip2_fp = h3.hexdigest()
     extra_fp = h2.hexdigest()
 
     ver_path = os.path.join(args.out, 'version.json')
@@ -560,6 +595,14 @@ def main():
         'rir_snapshot': args.rir_date or 'see generated_utc',
         'rir_fingerprint': rir_fp,
         'extra_sources_fingerprint': extra_fp,
+        'ip2region_fingerprint': ip2_fp,
+        'ip2region': ({'repo': 'https://github.com/lionsoul2014/ip2region',
+                       'license': 'Apache-2.0 OR MIT',
+                       'lineage': '社区数据 + [Data_Updates] Issues + GPS/WIFI 定位等自定义数据',
+                       'rows': ip2_info['rows'], 'tags': ip2_info['tags'],
+                       'files': ip2_info['files'],
+                       'note': '仅参与投票裁决，不并入并集版 cn tag（见 README）'}
+                      if ip2_info else None),
         'extra_sources': {k: {'license': v['license'], 'update': v['update'],
                               'description': v['description'], 'rows': v['rows'],
                               'files': v['files']}

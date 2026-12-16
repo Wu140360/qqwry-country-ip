@@ -113,9 +113,10 @@ def main():
     basename = os.path.basename(path)
     resolved = 'resolved' in basename
     is_priority = 'priority' in basename
+    is_ip2region_union = 'with-ip2region' in basename
     ver = json.load(open('version.json'))
     if not resolved:
-        if os.path.exists('cn.txt') and 'cn' in tags:
+        if os.path.exists('cn.txt') and 'cn' in tags and not is_ip2region_union:
             cn_dat = {c for t, cs in entries if t == 'cn' for c, _ in cs}
             cn_txt = {l.strip() for l in open('cn.txt') if l.strip()}
             assert cn_dat == cn_txt, 'cn tag does not match cn.txt (%d vs %d)' % (len(cn_dat), len(cn_txt))
