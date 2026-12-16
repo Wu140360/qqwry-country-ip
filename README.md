@@ -1,6 +1,6 @@
 # qqwry-country-ip
 
-给 mosdns 用的国家级 GeoIP 库：**7 个 IP 数据源并集 + 多源聚合裁决**，IPv4 / IPv6 都有，输出 mosdns 直接加载的 v2ray `geoip.dat`。
+给 mosdns 用的国家级 GeoIP 库：**8 个 IP 数据源（7 源并集 + ip2region 隔离参与投票）+ 血缘加权聚合裁决**，IPv4 / IPv6 都有，输出 mosdns 直接加载的 v2ray `geoip.dat`。
 
 ## 数据源
 
@@ -22,15 +22,15 @@
 
 ### ip2region 为什么单独隔离
 
-它是这批源里**唯一带设备定位信号**（GPS/WIFI）的独立血缘，对加权投票很有价值；但它的 CN 段明显比其它源宽，直接混进布尔并集会放大误判。本地实测（IPv4）：
+它是这批源里**唯一带设备定位信号**（GPS/WIFI）的独立血缘，对加权投票很有价值；但它的 CN 段明显比其它源宽，直接混进布尔并集会放大误判。本地实测（IPv4，与本地可用的其它源对比）：
 
 | 指标 | 值 |
 | --- | --- |
 | ip2region 的 `cn` 段 | 423,638,711 个地址（9.86% IPv4 空间） |
-| 其它 7 源的 `cn` 段 | 约 2.85–3.53 亿（约 7–8%） |
+| 其它源的 `cn` 段 | 约 2.85–3.53 亿（约 7–8%） |
 | **ip2region 独有**（其它源都没有） | **63,927,570 个地址**（占其 cn 的 15.09%） |
 | 这些独有段在其它源里的标签 | 几乎全是 `tw` / `hk` / `sg` / `jp` / `us`，**不是"未覆盖"** |
-| ip2region 对 RIR 一致率 | 90.88%（本地 2019 基准；线上见 accuracy.json） |
+| ip2region 对 RIR 一致率 | **90.18%**（CI 当日实时基准，全场最低） |
 
 也就是说这 6400 万地址不是补覆盖，而是**其它源一致认为不是 CN、只有 ip2region 判成 CN** 的段。如果无脑并进 `cn` tag，mosdns 分流会把这批亚太/美国 IP 误判成国内走直连——正好打在你最在意的地方。
 
@@ -44,7 +44,7 @@ CI 用 `actions/cache` 按 git blob sha 缓存这 113 MB 原始数据，未更�
 
 聚合方法论参考《[踩坑记：免费 IP 归属地接口被限流后，我们自建了一个多源聚合查询服务](https://bbs.7ehl.com/thread-34-1-2.html#1)》：**多源"聚合"不等于投票**，而是「分场景取信 + 权威兜底 + 人工修正表 + 不确定性显性化 + 洗库链」。
 
-## 三种产物，三种语义
+## 产物与语义
 
 | 文件 | 语义 | 下载 |
 | --- | --- | --- |
@@ -58,7 +58,7 @@ CI 用 `actions/cache` 按 git blob sha 缓存这 113 MB 原始数据，未更�
 | `review-queue.csv.gz` | 待核对队列：任意两源国家判定不一致的网段 | [Release 固定链接](https://github.com/Wu140360/qqwry-country-ip/releases/latest/download/review-queue.csv.gz) |
 | `version.json` | 全部源的版本/指纹、优先级、CIDR 数、cn 与服务类别重叠统计、各文件 sha256 | [raw](https://raw.githubusercontent.com/Wu140360/qqwry-country-ip/main/version.json) |
 
-**加源会让产物变大，这是预期内的**。两源时代并集版 14.1 MB / 极简版 120 KB；7 源上线后为 **23.9 MB / 329 KB**（并集版 1,450,703 条 CIDR，裁决版 21.2 MB）。原因不是加脏数据，而是更多源把网段之间的碎片空隙补上、并纳入更多 IPv6 段：本地 5 源验证时，各源对 CN 的**独有** IPv4 地址只占自身 CN 段的 0.0%–2.2%，说明彼此高度一致，新增的主要是边界碎片和 IPv6 覆盖。极简版三百多 KB 对 mosdns 毫无压力。
+**加源会让产物变大，这是预期内的**。两源时代并集版 14.1 MB / 极简版 120 KB；核心 7 源并集为 **23.9 MB / 329 KB**（1,450,703 条 CIDR）；8 源全并集 24.4 MB，投票裁决版 21.6 MB。原因不是加脏数据，而是更多源把网段之间的碎片空隙补上、并纳入更多 IPv6 段：本地验证时，除 ip2region 外各源对 CN 的**独有** IPv4 地址只占自身 CN 段的 0.0%–2.2%，说明彼此高度一致，新增的主要是边界碎片和 IPv6 覆盖。极简版三百多 KB 对 mosdns 毫无压力。
 
 `merge.py` 内置 `assert_exact_union()`：对**每个 tag × IPv4/IPv6** 逐一比对，要求"并集版地址集合"与"全部源并集地址集合"的排序不交叠区间列表完全相等，否则构建失败。既不会漏地址，也不会把段间空隙吞进去造成误判；`version.json` 的 `source_integrity` 记录了这条断言。`verify.py` 对裁决版则断言**国家 tag 之间零重叠**、服务 tag 一个不少。
 
@@ -70,7 +70,7 @@ CI 用 `actions/cache` 按 git blob sha 缓存这 113 MB 原始数据，未更�
 
 之前用「RIR 一致率降序 → 依次取第一个有标签的源」有两个问题，实测都能坐实：
 
-1. **字典序优先级就是退化的权重** `(1, 0, 0, ...)`，第一个源吃满 100%，对单源偶发错判零容忍。而 7 个源一致率只在 91.07%~97.02% 之间、跨度不到 6pp，用这么窄的差去定"谁说了算"太脆弱——本地用 2019 年 RIR 快照时排序整个倒挂过（纯真 93.94% > MaxMind 92.08%），换成当日 RIR 才恢复正常。
+1. **字典序优先级就是退化的权重** `(1, 0, 0, ...)`，第一个源吃满 100%，对单源偶发错判零容忍。而 8 个源一致率只在 90.18%~97.06% 之间、跨度不到 7pp，用这么窄的差去定"谁说了算"太脆弱——本地用 2019 年 RIR 快照时排序整个倒挂过（纯真 93.94% > MaxMind 92.08%），换成当日 RIR 才恢复正常。
 2. **按 RIR 一致率排序或加权，本质是把整体判定锚向注册国**。RIR `cc` 是注册国而非物理位置，跨境 hosting / anycast 段所有源会一起错，把答案往这边拉是系统性偏差。
 
 文章说"多源聚合 ≠ 简单投票"，针对的是**字段级分工**（国内省市、运营商、国外 ASN 各源不可替代，投票会串味）。这里所有源只提供同一个字段——ISO 国家码，恰好是投票适用的场景。
@@ -114,30 +114,31 @@ remove,cn,203.0.113.0/24,人工核对后确认非境内
 
 | 源 | 一致率 | 备注 |
 | --- | --- | --- |
-| `server_country` | **97.02%** | PDDL 日更，物理服务器侧 |
-| `user_country` | 97.00% | PDDL 日更，终端用户侧 |
-| `geolite2` | 94.81% | GeoLite2 官方转换，每周两次 |
+| `server_country` | **97.06%** | PDDL 日更，物理服务器侧 |
+| `user_country` | 97.04% | PDDL 日更，终端用户侧 |
+| `geolite2` | 94.82% | GeoLite2 官方转换，每周两次 |
 | `loyalsoldier` | 94.74% | 与文章里 MaxMind 95.0% 吻合 |
-| `dbip` | 91.82% | DB-IP Lite，月度 |
-| `qqwry` | 91.07% | 与文章里纯真 90.1% 吻合 |
-| `iptoasn` | 95.55% | **基准同源，虚高，弃权** |
+| `dbip` | 91.89% | DB-IP Lite，月度 |
+| `qqwry` | 91.01% | 与文章里纯真 90.1% 吻合 |
+| `iptoasn` | 95.52% | **基准同源，虚高，弃权** |
+| `ip2region` | 90.18% | 独立血缘，全场最低，靠家族等权不被放大 |
 
 `accuracy.json` 同时给出投票版（`resolved`）与旧字典序优先级版（`priority`）的一致率，以及 `method_comparison`——**不含 RIR、纯粹比较两种方法输出差异**的采样结果：
 
 | 裁决法 | RIR 一致率（审计，非目标） | 说明 |
 | --- | --- | --- |
-| `priority`（字典序） | 96.69% | 由"挑对 RIR 最准的源打头"生成，天然把这个指标刷高 |
-| `resolved`（加权投票） | 94.51% | 不锚向注册国，容忍单源偶发错判 |
+| `priority`（字典序） | 96.80% | 由"挑对 RIR 最准的源打头"生成，天然把这个指标刷高 |
+| `resolved`（加权投票） | 94.30% | 不锚向注册国，容忍单源偶发错判 |
 
-两者只在 **2.56%**（4406 / 172342 可比样本）的地址上给出不同国家，所以切换的影响面不大，但方向明确：**优先级版把整体数据往注册国拉，投票版不拉**。投票版不追求让 RIR 一致率最大化，这是设计目标而非缺陷；评价它请同时看边际分布与源间共识，别只盯一个锚定指标。
+两者只在 **2.93%**（5051 / 172342 可比样本）的地址上给出不同国家，所以切换的影响面不大，但方向明确：**优先级版把整体数据往注册国拉，投票版不拉**。加入 ip2region 这张票后，投票版一致率从 94.51% 微降到 94.30%——它 90.18% 的准确度确实拉低了整体，但只占 5 票中的 1 票，属于「用少量独立信号换制衡」的正常代价。投票版不追求让 RIR 一致率最大化，这是设计目标而非缺陷；评价它请同时看边际分布与源间共识，别只盯一个锚定指标。
 
-待核对队列线上为 744,630 段，其中 `margin < 0.26`（平票或接近平票）的 274,927 段最值得人工优先核对；其余多是 3:1 这类明显多数，可以直接信。
+待核对队列线上为 859,337 段，其中 `margin < 0.26`（平票或接近平票）的 330,541 段最值得人工优先核对；其余多是 3:1 这类明显多数，可以直接信。
 
 ⚠️ RIR 的 `cc` 是**注册国**而非物理位置，跨境 hosting / anycast 会让所有源一起错；一致率的分母是「该源有国家标签且 RIR 也有标签」的样本，用途是**比较与量化**，不是绝对准确率。
 
 ### 5. 洗库链
 
-CI 每天定时拉全源（2 个原库 + 5 个 sapics CSV × IPv4/IPv6 + 五家 RIR delegated）→ 逐文件 sha256 校验 → 抽样对账 → 并集版 + 投票裁决版 + 报告 → 校验 → 提交 → 发布。全自动，库只在服务端（Actions runner）一处更新，客户端只认下载链接。
+CI 每天定时拉全源（2 个原库 + 5 个 sapics CSV × IPv4/IPv6 + ip2region 两份原始数据 + 五家 RIR delegated）→ 逐文件 sha256 校验 → 抽样对账 → 核心并集版 + 全 8 源并集 + 投票裁决版 + 报告 → 校验 → 提交 → 发布。全自动，库只在服务端（Actions runner）一处更新，客户端只认下载链接。
 
 ## 在 mosdns 里替换自带 geoip
 
@@ -217,5 +218,6 @@ python3 verify.py geoip.dat && python3 verify.py geoip-resolved.dat
 - **This product includes GeoLite2 data created by MaxMind, available from [MaxMind](https://www.maxmind.com)**，遵循 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 与 GeoLite2 EULA；并致谢 [Loyalsoldier/geoip](https://github.com/Loyalsoldier/geoip) 及 [gaoyifan/china-operator-ip](https://github.com/gaoyifan/china-operator-ip)。
 - `dbip-country` 数据来源 [DB-IP](https://db-ip.com/)，遵循 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)：**IP Geolocation by DB-IP**。
 - `user-country` / `server-country` / `iptoasn-country` 遵循 [PDDL 1.0](https://opendatacommons.org/licenses/pddl/1.0/)（公共领域贡献，无需署名），由 [sapics/ip-location-db](https://github.com/sapics/ip-location-db) 汇编 RIR/BGP/geofeed 等公开网络数据。
+- [lionsoul2014/ip2region](https://github.com/lionsoul2014/ip2region) 原始数据与生成工具双许可 **Apache-2.0 OR MIT**；其数据由社区、`[Data_Updates]` Issues 及 GPS/WIFI 定位等合规自定义数据汇编。本仓库只取 ISO 国家码字段，不使用省市/ISP 信息。
 - RIR `delegated` 统计数据的使用遵循各 RIR / NRO 的条款，仅作国家判定基准与兜底，不作为地理位置声明。
 - 本仓库的合并产物属演绎作品，按其中限制最严格的 CC BY-SA 4.0 分发；脚本代码可自由使用，不主张任何数据权利，使用前请自行确认合规要求。
