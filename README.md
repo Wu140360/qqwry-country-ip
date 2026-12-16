@@ -82,7 +82,7 @@ remove,cn,203.0.113.0/24,人工核对后确认非境内
 | `dbip` | 91.82% | DB-IP Lite，月度 |
 | `qqwry` | 91.07% | 与文章里纯真 90.1% 基本吻合 |
 | `iptoasn` | 95.55% | **基准同源，虚高，已降级** |
-| `resolved`（裁决版） | 见 accuracy.json | 由上述优先级生成 |
+| `resolved`（裁决版） | **96.69%** | 由上述优先级生成，高于每一个非同源单源 |
 
 由此生成的实际优先级：国内 `qqwry > server_country > user_country > geolite2 > loyalsoldier > dbip > iptoasn > rir`（纯真置顶）；国外 `server_country > user_country > geolite2 > loyalsoldier > dbip > qqwry > iptoasn > rir`。两个 PDDL 日更源排在最前，是这次扩源最直接的收益。
 
