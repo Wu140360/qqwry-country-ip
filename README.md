@@ -60,7 +60,7 @@ CI 用 `actions/cache` 按 git blob sha 缓存这 113 MB 原始数据，未更�
 
 **加源会让产物变大，这是预期内的**。两源时代并集版 14.1 MB / 极简版 120 KB；核心 7 源并集为 **23.9 MB / 329 KB**（1,450,703 条 CIDR）；8 源全并集 24.4 MB，投票裁决版 21.6 MB。原因不是加脏数据，而是更多源把网段之间的碎片空隙补上、并纳入更多 IPv6 段：本地验证时，除 ip2region 外各源对 CN 的**独有** IPv4 地址只占自身 CN 段的 0.0%–2.2%，说明彼此高度一致，新增的主要是边界碎片和 IPv6 覆盖。极简版三百多 KB 对 mosdns 毫无压力。
 
-`merge.py` 内置 `assert_exact_union()`：对**每个 tag × IPv4/IPv6** 逐一比对，要求"并集版地址集合"与"全部源并集地址集合"的排序不交叠区间列表完全相等，否则构建失败。既不会漏地址，也不会把段间空隙吞进去造成误判；`version.json` 的 `source_integrity` 记录了这条断言。`verify.py` 对裁决版则断言**国家 tag 之间零重叠**、服务 tag 一个不少。
+`geoip_pipeline/interval.py` 的 `assert_exact_union()`：对**每个 tag × IPv4/IPv6** 逐一比对，要求"并集版地址集合"与"全部源并集地址集合"的排序不交叠区间列表完全相等，否则构建失败。既不会漏地址，也不会把段间空隙吞进去造成误判；`version.json` 的 `source_integrity` 记录了这条断言。`geoip_pipeline/stages/verify.py` 对裁决版则断言**国家 tag 之间零重叠**、服务 tag 一个不少。
 
 ## 多源聚合：血缘分组加权投票
 
@@ -138,7 +138,7 @@ remove,cn,203.0.113.0/24,人工核对后确认非境内
 
 ### 5. 洗库链
 
-CI 每天定时拉全源（2 个原库 + 5 个 sapics CSV × IPv4/IPv6 + ip2region 两份原始数据 + 五家 RIR delegated）→ 逐文件 sha256 校验 → 抽样对账 → 核心并集版 + 全 8 源并集 + 投票裁决版 + 报告 → 校验 → 提交 → 发布。全自动，库只在服务端（Actions runner）一处更新，客户端只认下载链接。
+CI 每天依次调用 `fetch-basics` → `check` → `fetch-full`（仅当变化）→ `build` → `verify` → 提交 → 发布：拉全源（2 个原库 + 5 个 sapics CSV × IPv4/IPv6 + ip2region 两份原始数据 + 五家 RIR delegated）→ 逐文件 sha256 校验 → 各源拆包为统一格式 → 抽样对账 → 核心并集版 + 全 8 源并集 + 投票裁决版 + 报告 → 校验。全自动，库只在服务端（Actions runner）一处更新，客户端只认下载链接。
 
 ## 在 mosdns 里替换自带 geoip
 
@@ -183,34 +183,83 @@ plugins:
 
 ## 自动更新
 
-- `.github/workflows/build.yml` 每天 UTC 19:23 检查全部上游：纯真用 4 KiB 的 HTTP Range 读 ipdb 元数据 `build` 时间戳，Loyalsoldier 用 76 字节的 `geoip.dat.sha256sum`，RIR 用五份 delegated 的合并指纹，sapics CSV + ip2region 原始数据用合并指纹（并用 git blob sha 做缓存 key，未更新零下载）。全部没变就空跑。
-- 任一变化即下载全量 → `merge.py` 并集去重（含全源并集等价断言）→ `aggregate.py` 血缘加权投票 + RIR 审计对账 + 修正表 + 待核对队列 + 方法对比 → `verify.py` 校验 protobuf / 互斥性 / sha256 → 提交小文件 → 刷新 `latest` Release。sapics 资产下载失败时自动退回其 git tag 镜像，并跳过缺失源而不是让构建挂掉。
+- `.github/workflows/build.yml` 每天 UTC 19:23 跑 `pipeline.py` 的 7 步洗库链：先拉每日必拉的基准源，再用轻量探针检查全部上游（纯真 4 KiB Range 读 `build`、Loyalsoldier 76 字节 sha256sum、ip2region git blob sha、RIR 与 sapics 本地合并指纹）。全部没变就空跑。
+- 任一变化即补拉全量 → 各源适配器拆包为统一格式 → `stages/merge.py` 并集去重（含全源并集等价断言）→ `stages/aggregate.py` 血缘加权投票 + RIR 审计对账 + 修正表 + 待核对队列 + 方法对比 → `stages/verify.py` 校验 protobuf / 互斥性 / sha256 → 提交小文件 → 刷新 `latest` Release。sapics 资产下载失败时自动退回其 git tag 镜像，并跳过缺失源而不是让构建挂掉。
 - 也可以到 Actions 页手动 `Run workflow`，勾选 `force` 无视时间戳强制重建。
 - 构建与推送使用 Actions 自带的 `GITHUB_TOKEN`，仓库里**不需要、也不应存放任何个人访问令牌**。
+
+## 仓库结构
+
+每个数据库源的**拉取 + 拆包成统一格式**是一个独立适配器；合并、去重、裁决是独立阶段；根目录只有入口和产物。
+
+```
+qqwry-country-ip/
+├── pipeline.py                     # 统一 CLI 入口
+├── geoip_pipeline/
+│   ├── model.py                    # 统一格式 Dataset / SourceSpec / private 段
+│   ├── codec.py                    # v2ray protobuf dat 编解码
+│   ├── interval.py                 # 区间合并、去重、并集等价断言
+│   ├── fetch.py                    # curl 封装、镜像回退、sha256、轻量探针
+│   ├── sources/                    # ← 每个源一个模块：probe / fetch / parse
+│   │   ├── base.py                 # 适配器契约 + 统一格式 TSV 落盘
+│   │   ├── qqwry.py                # 纯真 ipdb（二进制 trie）
+│   │   ├── loyalsoldier.py         # Loyalsoldier geoip.dat（protobuf）
+│   │   ├── sapics.py               # 5 个 CSV 库（同一 provider，5 条 spec）
+│   │   ├── ip2region.py            # ip2region 原始 TXT（竖线分隔）
+│   │   ├── rir.py                  # 五家 RIR delegated（基准，不进并集）
+│   │   └── __init__.py             # REGISTRY：新增源只需加模块 + 一条 spec
+│   └── stages/                     # ← 与源格式完全解耦
+│       ├── merge.py                # 并集 + 去重 + version.json 基础元数据
+│       ├── aggregate.py            # 血缘加权投票 + 对账 + 待核对队列
+│       └── verify.py               # protobuf / 互斥性 / cn.txt 自检
+├── .github/workflows/build.yml     # 只调 pipeline.py，不散落 curl
+└── 产物（dat / txt / json / sha256）
+```
+
+**统一格式**：`{tag: [(bits, start, end)]}`，`bits` 为 32 或 128，整数闭区间。所有上游特有格式（ipdb trie、dat protobuf、`start,end,cc` CSV、7 段竖线 TXT、RIR delegated）都必须在各自 `parse()` 里消失，下游阶段只认这一种结构。`Dataset.meta` 只放审计元数据，不参与计算。
+
+缓存按 provider 分层，便于单独失效与缓存：
+
+```
+cache/
+├── qqwry/          # qqwry.ipdb, qqwry-head.bin（4 KiB 探针）
+├── loyalsoldier/   # ls-geoip.dat, ls.sha256sum
+├── sapics/         # 10 份 CSV（+ 逐文件 .sha256）
+├── ip2region/      # 113 MB 原始数据，按 git blob sha 单独缓存
+├── rir/            # 5 份 delegated
+├── normalized/     # 可选：统一格式 TSV.GZ 导出
+└── probes.json     # 轻量探针结果，check 与 build 共用
+```
+
+**新增一个源**：在 `geoip_pipeline/sources/` 加一个模块，实现 `probe()` / `fetch()` / `parse()` 并在 `REGISTRY` 注册一条 `SourceSpec`（血缘家族、许可、更新频率、`role`、是否进核心并集、是否弃权）。合并、去重、裁决与工作流都不用改。
 
 ## 校验
 
 ```bash
+python3 pipeline.py verify --out .           # 一次性校验全部 dat + sha256
+# 或单独手工核对
 sha256sum -c SHA256SUMS                      # 仓库内的极简版与 cn.txt
 sha256sum -c geoip.dat.sha256                # 从 Release 下载的并集版
-sha256sum -c geoip-resolved.dat.sha256       # 从 Release 下载的裁决版
-python3 verify.py geoip.dat                  # 纯标准库，无需 pip install
-python3 verify.py geoip-resolved.dat         # 额外断言国家 tag 互斥、服务 tag 齐全
+python3 -c "from geoip_pipeline.stages.verify import verify; verify('geoip-resolved.dat')"
 ```
 
 ## 本地构建
 
+只用 Python 标准库，无需 `pip install`。
+
 ```bash
-curl -fsSL -o qqwry.ipdb https://raw.githubusercontent.com/nmgliangwei/qqwry.ipdb/main/qqwry.ipdb
-curl -fsSL -o ls-geoip.dat https://cdn.jsdelivr.net/gh/Loyalsoldier/geoip@release/geoip.dat
-# 10 份 sapics CSV 放进 sources/，5 份 RIR delegated 放进 rir/（URL 见工作流）
-python3 merge.py --qqwry qqwry.ipdb --loyalsoldier ls-geoip.dat --sources-dir sources --out .
-python3 aggregate.py --qqwry qqwry.ipdb --loyalsoldier ls-geoip.dat \
-  --sources-dir sources --rir-dir rir --out .
-python3 verify.py geoip.dat && python3 verify.py geoip-resolved.dat
+python3 pipeline.py sources                      # 查看注册的 8 源 + 基准
+python3 pipeline.py fetch-basics --cache cache   # RIR + 10 份 sapics CSV
+python3 pipeline.py check --cache cache          # 轻量探针 + 指纹
+python3 pipeline.py fetch-full --cache cache     # 变化时才拉 ipdb / dat / ip2region
+python3 pipeline.py build --cache cache --out .  # 拆包 → 并集去重 → 投票裁决
+python3 pipeline.py verify --out .
+
+# 可选：把每个源导出成统一格式 TSV.GZ，供审计或二次使用
+python3 pipeline.py normalize --cache cache --out cache/normalized
 ```
 
-`build.py` / `merge.py` / `aggregate.py` / `rir.py` / `sources.py` / `verify.py` 只用 Python 标准库。只想用纯真单源时：`python3 build.py --input qqwry.ipdb --out .`。
+`geoip_pipeline/sources/base.py` 的 `read_normalized()` 可以把这些 TSV 读回 `Dataset`。CI 主链不走落盘，直接在内存里用统一格式，避免多余的 89 MB I/O。
 
 ## 数据许可与署名
 

@@ -1,5 +1,6 @@
 *.pyc
 __pycache__/
+cache/
 geoip-resolved-priority.dat
 geoip-resolved.dat
 geoip-with-ip2region.dat
@@ -8,6 +9,10 @@ head.bin
 ip2region/
 ls-geoip.dat
 ls.sha256sum
+newout/
+newout2/
+oldout/
+oldout2/
 qqwry.ipdb
 review-queue.csv
 review-queue.csv.gz

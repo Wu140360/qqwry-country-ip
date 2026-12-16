@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Self-check for the generated geoip.dat files. Standard library only.
+"""阶段：产物自检（刻意独立于 codec，避免"用被测实现校验被测实现"）。
 
-Decodes the v2ray GeoIP protobuf wire format, validates every CIDR and
-cross-checks the `cn` tag against cn.txt.
+解码 v2ray GeoIP protobuf，验证每个 CIDR，交叉核对 cn.txt 与裁决版互斥性。
 """
 import ipaddress
 import json
@@ -104,8 +103,7 @@ def country_overlap(entries, bits):
     return n
 
 
-def main():
-    path = sys.argv[1] if len(sys.argv) > 1 else 'geoip.dat'
+def verify(path, version_path='version.json'):
     entries = parse_geoip_dat(path)
     tags = [t for t, _ in entries]
     assert len(tags) == len(set(tags)), 'duplicate tag (mosdns would overwrite one)'
@@ -114,11 +112,12 @@ def main():
     resolved = 'resolved' in basename
     is_priority = 'priority' in basename
     is_ip2region_union = 'with-ip2region' in basename
-    ver = json.load(open('version.json'))
+    ver = json.load(open(version_path))
     if not resolved:
-        if os.path.exists('cn.txt') and 'cn' in tags and not is_ip2region_union:
+        cn_path = os.path.join(os.path.dirname(os.path.abspath(path)), 'cn.txt')
+        if os.path.exists(cn_path) and 'cn' in tags and not is_ip2region_union:
             cn_dat = {c for t, cs in entries if t == 'cn' for c, _ in cs}
-            cn_txt = {l.strip() for l in open('cn.txt') if l.strip()}
+            cn_txt = {l.strip() for l in open(cn_path) if l.strip()}
             assert cn_dat == cn_txt, 'cn tag does not match cn.txt (%d vs %d)' % (len(cn_dat), len(cn_txt))
         if len(tags) == len(ver['tags']):
             assert sorted(tags) == sorted(ver['tags']), 'tag list mismatch with version.json'
@@ -142,7 +141,8 @@ def main():
           (path, len(tags), total, 'cn' in tags, 'private' in tags,
            ' [country tags asserted mutually exclusive]' if resolved else ''))
     print('OK')
+    return True
 
 
 if __name__ == '__main__':
-    main()
+    verify(sys.argv[1] if len(sys.argv) > 1 else 'geoip.dat')

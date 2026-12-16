@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Multi-source aggregation, in the sense of the "踩坑记" article, but with a
+阶段：多源聚合裁决（血缘分组加权投票），in the sense of the "踩坑记" article, but with a
 weighted vote instead of a lexicographic priority:
 
     "多源'聚合'不等于简单'投票'。必须写死每类字段的优先次序，再留一张
@@ -46,11 +46,9 @@ The union version (geoip.dat) stays as-is: boolean matching in mosdns benefits
 from the widest possible "是否属于某集合" answer, and its download URLs must
 not change semantics.
 """
-import argparse
 import bisect
 import collections
 import csv
-import hashlib
 import ipaddress
 import json
 import os
@@ -58,27 +56,19 @@ import random
 import sys
 import time
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from build import merge_ranges, range_to_cidrs, write_geoip_dat, sha256
-from merge import qqwry_ranges
-from verify import fields
-from rir import load_dir
-from sources import load_dir as load_extra_sources, BENCHMARK_ALIGNED
-from ip2region import load_dir as load_ip2region
+from ..codec import write_geoip_dat
+from ..interval import merge_ranges, range_to_cidrs
+from ..model import sha256
+from ..sources import abstain, families
+from ..sources.sapics import BENCHMARK_ALIGNED
 
 # ---------------------------------------------------------------------------
 # 数据血缘分组：同家族共享一票，避免同源源重复计票
 # ---------------------------------------------------------------------------
-FAMILIES = collections.OrderedDict([
-    ('maxmind',   ['loyalsoldier', 'geolite2']),       # MaxMind GeoLite2 血缘
-    ('sapics',    ['user_country', 'server_country']), # sapics RIR/BGP/geofeed 汇编
-    ('cz88',      ['qqwry']),                         # 纯真 / CZ88
-    ('dbip',      ['dbip']),                          # DB-IP 商业库精简版
-    ('ip2region', ['ip2region']),                     # 社区 + Issues + GPS/WIFI 定位
-])
+FAMILIES = families()   # 由 sources/REGISTRY 派生
 DOMESTIC_BOOST = 1.5   # 国内场景对 cz88 家族的显式先验加成（可调，非数据推导）
 MARGIN_REVIEW = 0.26   # 低于此边际（平票或接近平票）的段优先人工核对
-ABSTAIN = set(BENCHMARK_ALIGNED) | {'rir'}
+ABSTAIN = abstain()
 
 
 def family_weights(sources):
@@ -436,43 +426,25 @@ def write_review(path, rows):
     return len(merged), sum(1 for r in merged if float(r[8]) < MARGIN_REVIEW)
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument('--qqwry', default='qqwry.ipdb')
-    ap.add_argument('--loyalsoldier', default='ls-geoip.dat')
-    ap.add_argument('--sources-dir', default='sources')
-    ap.add_argument('--rir-dir', default='rir')
-    ap.add_argument('--corrections', default='corrections.txt')
-    ap.add_argument('--out', default='.')
-    ap.add_argument('--rir-date', default='')
-    ap.add_argument('--ip2region-dir', default='',
-                    help='dir with ipv4_source.txt / ipv6_source.txt; empty = skip')
-    ap.add_argument('--weight-mode', choices=['family', 'rir'], default='family',
-                    help='family = lineage-equal (recommended); rir = consistency-anchored')
-    args = ap.parse_args()
-    os.makedirs(args.out, exist_ok=True)
+def run(sources, benchmark, *, out, info, fingerprints,
+        weight_mode='family', corrections='corrections.txt', rir_date=''):
+    """输入统一格式 Dataset，输出投票裁决版、对账报告与待核对队列。"""
+    os.makedirs(out, exist_ok=True)
     t0 = time.time()
-
-    _, q = qqwry_ranges(args.qqwry)
-    l = parse_dat(args.loyalsoldier)
-    valid_cc = {t for t in l if len(t) == 2} | {t for t in q if len(t) == 2}
-    extra, extra_info = load_extra_sources(args.sources_dir, valid_cc=valid_cc)
-    rir, rir_files = load_dir(args.rir_dir, valid_cc=valid_cc)
-    forces, removes, ncorr = load_corrections(args.corrections)
-    sources = collections.OrderedDict([('qqwry', q), ('loyalsoldier', l)])
-    sources.update(extra)
-    ip2_info = None
-    if args.ip2region_dir and os.path.isdir(args.ip2region_dir):
-        ip2, ip2_info = load_ip2region(args.ip2region_dir, valid_cc=valid_cc)
-        if ip2:
-            sources['ip2region'] = ip2
-    print('[info] %d IP sources: %s; RIR %d countries; %d correction rules'
+    l = sources['loyalsoldier']
+    rir = benchmark
+    rir_files = list(benchmark.meta.get('files', []))
+    ip2_info = info.get('ip2region')
+    extra_info = {k: v for k, v in info.items()
+                  if v.get('provider') == 'sapics'}
+    forces, removes, ncorr = load_corrections(corrections)
+    print('[aggregate] %d IP sources: %s; RIR %d countries; %d correction rules'
           % (len(sources), ', '.join(sources), len(rir), ncorr), file=sys.stderr)
 
     ips = _sample_ips(200000, 20261216)
     acc0 = accuracy(sources, rir, ips)
-    weights, weight_desc = build_weights(args.weight_mode, acc0, sources)
-    print('[weights] %s: %s' % (args.weight_mode,
+    weights, weight_desc = build_weights(weight_mode, acc0, sources)
+    print('[weights] %s: %s' % (weight_mode,
           ', '.join('%s=%.2f' % (k, v) for k, v in weights.items())), file=sys.stderr)
     print('[audit] RIR consistency (NOT used for weights): ' +
           ', '.join('%s %.2f%%' % (k, acc0['sources'][k]['consistency'])
@@ -526,52 +498,31 @@ def main():
 
     entries = to_entries(voted)
     priority_entries = to_entries(priority_all)
-    write_geoip_dat(os.path.join(args.out, 'geoip-resolved.dat'), entries.items())
-    write_geoip_dat(os.path.join(args.out, 'geoip-resolved-priority.dat'),
+    write_geoip_dat(os.path.join(out, 'geoip-resolved.dat'), entries.items())
+    write_geoip_dat(os.path.join(out, 'geoip-resolved-priority.dat'),
                     priority_entries.items())
-    nq, nlow = write_review(os.path.join(args.out, 'review-queue.csv'), review)
+    nq, nlow = write_review(os.path.join(out, 'review-queue.csv'), review)
     full = dict(sources)
     full['resolved'] = voted
     full['priority'] = priority_all
     acc = accuracy(full, rir, ips)
     acc['method_comparison'] = cmp
-    with open(os.path.join(args.out, 'accuracy.json'), 'w', encoding='utf-8') as f:
+    with open(os.path.join(out, 'accuracy.json'), 'w', encoding='utf-8') as f:
         json.dump(acc, f, indent=2, ensure_ascii=False)
         f.write('\n')
 
-    h = hashlib.sha256()
-    for name in rir_files:
-        with open(os.path.join(args.rir_dir, name), 'rb') as rf:
-            h.update(rf.read())
-    rir_fp = h.hexdigest()
-    # 与 CI 的 check 步骤保持完全相同的口径：
-    # sources/*.csv + ip2region/*.txt，按相对路径排序后逐文件 update。
-    pairs = [(os.path.join(args.sources_dir, x), 'sources/' + x)
-             for x in os.listdir(args.sources_dir) if x.endswith('.csv')]
-    if args.ip2region_dir and os.path.isdir(args.ip2region_dir):
-        pairs += [(os.path.join(args.ip2region_dir, x), 'ip2region/' + x)
-                  for x in os.listdir(args.ip2region_dir) if x.endswith('.txt')]
-    h2 = hashlib.sha256()
-    for path, _ in sorted(pairs, key=lambda t: t[1]):
-        with open(path, 'rb') as rf:
-            h2.update(rf.read())
-    ip2_fp = ''
-    if ip2_info:
-        h3 = hashlib.sha256()
-        for name in ip2_info['files']:
-            with open(os.path.join(args.ip2region_dir, name), 'rb') as rf:
-                h3.update(rf.read())
-        ip2_fp = h3.hexdigest()
-    extra_fp = h2.hexdigest()
+    rir_fp = fingerprints['rir']
+    extra_fp = fingerprints['extra']
+    ip2_fp = fingerprints.get('ip2region', '')
 
-    ver_path = os.path.join(args.out, 'version.json')
+    ver_path = os.path.join(out, 'version.json')
     ver = json.load(open(ver_path, encoding='utf-8')) if os.path.exists(ver_path) else {}
     ver['aggregation'] = {
         'method': '血缘分组加权投票 + 人工修正表 + RIR 审计兜底（非字典序优先级）',
         'why_vote': '所有源只提供同一个字段（国家码），是投票适用场景；'
                     '字典序优先级等价于退化权重 (1,0,0,...)，'
                     '且由仅约 6pp 的 RIR 一致率差生成，排序不稳定（2019 快照曾整体倒挂）。',
-        'weight_mode': args.weight_mode,
+        'weight_mode': weight_mode,
         'weight_description': weight_desc,
         'weights': weights,
         'families': {k: [m for m in v if m in sources] for k, v in FAMILIES.items()},
@@ -592,7 +543,7 @@ def main():
         'corrections': 'corrections.txt，force > 一切；remove 从指定 tag 剔除',
         'rir_benchmark': '五家 RIR delegated（allocated/assigned），注册国口径',
         'rir_files': rir_files,
-        'rir_snapshot': args.rir_date or 'see generated_utc',
+        'rir_snapshot': rir_date or 'see generated_utc',
         'rir_fingerprint': rir_fp,
         'extra_sources_fingerprint': extra_fp,
         'ip2region_fingerprint': ip2_fp,
@@ -626,8 +577,8 @@ def main():
         json.dump(ver, f, indent=2, ensure_ascii=False)
         f.write('\n')
     for name in ('geoip-resolved.dat', 'geoip-resolved-priority.dat'):
-        with open(os.path.join(args.out, name + '.sha256'), 'w', encoding='utf-8') as f:
-            f.write('%s  %s\n' % (sha256(os.path.join(args.out, name)), name))
+        with open(os.path.join(out, name + '.sha256'), 'w', encoding='utf-8') as f:
+            f.write('%s  %s\n' % (sha256(os.path.join(out, name)), name))
 
     print('[done] voted: %d tags, %d v4 + %d v6 CIDRs, review rows %d (low-margin %d), %.1fs'
           % (len(entries), ver['aggregation']['resolved_v4_cidrs'],
@@ -640,6 +591,3 @@ def main():
           for k, v in acc['sources'].items() if v['consistency'] is not None),
           file=sys.stderr)
 
-
-if __name__ == '__main__':
-    main()
