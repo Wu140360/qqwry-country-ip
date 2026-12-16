@@ -1,20 +1,25 @@
+# 编译产物与临时目录
 *.pyc
 __pycache__/
 cache/
-geoip-resolved-priority.dat
-geoip-resolved.dat
-geoip-with-ip2region.dat
-geoip.dat
-head.bin
-ip2region/
-ls-geoip.dat
-ls.sha256sum
 newout/
 newout2/
 oldout/
 oldout2/
+
+# 下载缓存/探针文件（只忽略仓库根的数据目录，避免误伤 geoip_pipeline/sources/）
+/ip2region/
+/rir/
+/sources/
+head.bin
 qqwry.ipdb
+ls-geoip.dat
+ls.sha256sum
+
+# 大体积产物：走 Release，不进 git
+geoip.dat
+geoip-with-ip2region.dat
+geoip-resolved.dat
+geoip-resolved-priority.dat
 review-queue.csv
 review-queue.csv.gz
-rir/
-sources/
