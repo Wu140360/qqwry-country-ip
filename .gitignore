@@ -10,3 +10,4 @@ geoip.dat
 geoip-resolved.dat
 review-queue.csv
 review-queue.csv.gz
+geoip-resolved-priority.dat

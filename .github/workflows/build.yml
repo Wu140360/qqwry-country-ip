@@ -175,9 +175,11 @@ jobs:
           python3 verify.py geoip.dat
           python3 verify.py geoip-only-cn-private.dat
           python3 verify.py geoip-resolved.dat
+          python3 verify.py geoip-resolved-priority.dat
           sha256sum -c SHA256SUMS
           sha256sum -c geoip.dat.sha256
           sha256sum -c geoip-resolved.dat.sha256
+          sha256sum -c geoip-resolved-priority.dat.sha256
           ls -lh geoip.dat geoip-resolved.dat geoip-only-cn-private.dat cn.txt \
                  accuracy.json review-queue.csv.gz
 
@@ -190,7 +192,8 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add version.json accuracy.json cn.txt geoip-only-cn-private.dat \
-                  SHA256SUMS geoip.dat.sha256 geoip-resolved.dat.sha256
+                  SHA256SUMS geoip.dat.sha256 geoip-resolved.dat.sha256 \
+                  geoip-resolved-priority.dat.sha256
           git diff --cached --quiet || {
             git commit -m "sync qqwry build $QBUILD + Loyalsoldier ${LS_SHA:0:12} + 7 sources + RIR aggregation";
             git push;
@@ -204,6 +207,7 @@ jobs:
           QBUILD: ${{ steps.check.outputs.qbuild }}
         run: |
           files="geoip.dat geoip.dat.sha256 geoip-resolved.dat geoip-resolved.dat.sha256 \
+                 geoip-resolved-priority.dat geoip-resolved-priority.dat.sha256 \
                  geoip-only-cn-private.dat cn.txt version.json accuracy.json \
                  SHA256SUMS review-queue.csv.gz"
           if gh release view latest >/dev/null 2>&1; then

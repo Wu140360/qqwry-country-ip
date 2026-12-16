@@ -27,7 +27,8 @@
 | --- | --- | --- |
 | `geoip-only-cn-private.dat` | **推荐**：`cn` + `private`，全部 7 源的并集。直接替换 mosdns 自带 geoip.dat，`provider:geoip:cn` 一行都不用改 | [raw](https://raw.githubusercontent.com/Wu140360/qqwry-country-ip/main/geoip-only-cn-private.dat) · [jsDelivr 国内加速](https://cdn.jsdelivr.net/gh/Wu140360/qqwry-country-ip@main/geoip-only-cn-private.dat) |
 | `geoip.dat` | **并集版**：同名 tag 取全部源并集，重叠/相邻网段归并去重。261 个 tag（250 国家 + 11 服务/特殊类别） | [Release 固定链接](https://github.com/Wu140360/qqwry-country-ip/releases/latest/download/geoip.dat) |
-| `geoip-resolved.dat` | **投票裁决版**：血缘分组加权投票，国家 tag 互斥（同一 IP 只属于一个国家），服务 tag 原样保留。适合按具体国家分流且在意规则顺序依赖的场景 | [Release 固定链接](https://github.com/Wu140360/qqwry-country-ip/releases/latest/download/geoip-resolved.dat) |
+| `geoip-resolved.dat` | **投票裁决版**（默认推荐）：血缘分组加权投票，国家 tag 互斥，服务 tag 原样保留 | [Release 固定链接](https://github.com/Wu140360/qqwry-country-ip/releases/latest/download/geoip-resolved.dat) |
+| `geoip-resolved-priority.dat` | **旧字典序优先级版**（可选）：对 RIR 一致率更高，但整体判定锚向注册国。看重贴近 RIR 口径时选用 | [Release 固定链接](https://github.com/Wu140360/qqwry-country-ip/releases/latest/download/geoip-resolved-priority.dat) |
 | `cn.txt` | 并集版的 CN CIDR 纯文本，给 `ip_set` 或其它工具 | [raw](https://raw.githubusercontent.com/Wu140360/qqwry-country-ip/main/cn.txt) |
 | `accuracy.json` | RIR 权威基准抽样对账报告（各源一致率） | [raw](https://raw.githubusercontent.com/Wu140360/qqwry-country-ip/main/accuracy.json) |
 | `review-queue.csv.gz` | 待核对队列：任意两源国家判定不一致的网段 | [Release 固定链接](https://github.com/Wu140360/qqwry-country-ip/releases/latest/download/review-queue.csv.gz) |
@@ -96,7 +97,16 @@ remove,cn,203.0.113.0/24,人工核对后确认非境内
 | `qqwry` | 91.07% | 与文章里纯真 90.1% 吻合 |
 | `iptoasn` | 95.55% | **基准同源，虚高，弃权** |
 
-`accuracy.json` 同时给出投票版（`resolved`）与旧字典序优先级版（`priority`）的一致率，以及 `method_comparison`——**不含 RIR、纯粹比较两种方法输出差异**的采样结果。投票版不追求让 RIR 一致率最大化，这是设计目标而非缺陷；评价它请同时看边际分布与源间共识，别只盯一个锚定指标。
+`accuracy.json` 同时给出投票版（`resolved`）与旧字典序优先级版（`priority`）的一致率，以及 `method_comparison`——**不含 RIR、纯粹比较两种方法输出差异**的采样结果：
+
+| 裁决法 | RIR 一致率（审计，非目标） | 说明 |
+| --- | --- | --- |
+| `priority`（字典序） | 96.69% | 由"挑对 RIR 最准的源打头"生成，天然把这个指标刷高 |
+| `resolved`（加权投票） | 94.51% | 不锚向注册国，容忍单源偶发错判 |
+
+两者只在 **2.56%**（4406 / 172342 可比样本）的地址上给出不同国家，所以切换的影响面不大，但方向明确：**优先级版把整体数据往注册国拉，投票版不拉**。投票版不追求让 RIR 一致率最大化，这是设计目标而非缺陷；评价它请同时看边际分布与源间共识，别只盯一个锚定指标。
+
+待核对队列线上为 744,630 段，其中 `margin < 0.26`（平票或接近平票）的 274,927 段最值得人工优先核对；其余多是 3:1 这类明显多数，可以直接信。
 
 ⚠️ RIR 的 `cc` 是**注册国**而非物理位置，跨境 hosting / anycast 会让所有源一起错；一致率的分母是「该源有国家标签且 RIR 也有标签」的样本，用途是**比较与量化**，不是绝对准确率。
 

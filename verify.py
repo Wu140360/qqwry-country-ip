@@ -110,7 +110,9 @@ def main():
     tags = [t for t, _ in entries]
     assert len(tags) == len(set(tags)), 'duplicate tag (mosdns would overwrite one)'
     total = sum(len(c) for _, c in entries)
-    resolved = 'resolved' in os.path.basename(path)
+    basename = os.path.basename(path)
+    resolved = 'resolved' in basename
+    is_priority = 'priority' in basename
     ver = json.load(open('version.json'))
     if not resolved:
         if os.path.exists('cn.txt') and 'cn' in tags:
@@ -126,7 +128,10 @@ def main():
         assert ov4 == 0, 'resolved: IPv4 country tags overlap on %d addresses' % ov4
         ov6 = country_overlap(entries, 128)
         assert ov6 == 0, 'resolved: IPv6 country tags overlap on %d addresses' % ov6
-        assert len(tags) == ver['aggregation']['resolved_tags'], 'resolved tag count mismatch'
+        if is_priority:
+            assert len(tags) <= ver['aggregation']['resolved_tags'], 'priority tag count too large'
+        else:
+            assert len(tags) == ver['aggregation']['resolved_tags'], 'resolved tag count mismatch'
         assert set(tags) <= set(ver['tags']), 'resolved introduced a tag absent from union version'
         # 国家 tag 在裁决中可能被更高优先级源完全覆盖而变空，属正常；
         # 但服务/特殊 tag 必须全部保留。

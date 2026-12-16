@@ -467,37 +467,50 @@ def main():
 
     review = []
     voted = collections.defaultdict(list)
-    priority_v4 = collections.defaultdict(list)
+    priority_all = collections.defaultdict(list)
     for bits in (32, 128):
         d = resolve(sources, rir, forces, bits, review, weights, 'vote')
         for t, rs in d.items():
             voted[t].extend((bits, s, e) for s, e in rs)
-        if bits == 32:   # 对比组只算 IPv4，省一半构建时间
-            d2 = resolve(sources, rir, forces, bits, [], weights, 'priority',
-                         domestic_order, overseas_order)
-            for t, rs in d2.items():
-                priority_v4[t].extend((bits, s, e) for s, e in rs)
-    cmp = method_comparison(voted, priority_v4, ips)
+        del d
+        # 对比组：字典序优先级（等价于退化权重 1,0,0,...）
+        d2 = resolve(sources, rir, forces, bits, [], weights, 'priority',
+                     domestic_order, overseas_order)
+        for t, rs in d2.items():
+            priority_all[t].extend((bits, s, e) for s, e in rs)
+        del d2
+        import gc
+        gc.collect()
+    # flat_index 默认只取 IPv4，无需再单独保留一份 priority_v4
+    cmp = method_comparison(voted, priority_all, ips)
 
     # 服务/特殊类别原样保留（不参与国家裁决）
     services = sorted(t for t in l if len(t) != 2)
     for t in services:
         voted[t] = list(l[t])
+        priority_all[t] = list(l[t])
     apply_removes(voted, removes)
+    apply_removes(priority_all, removes)
 
-    entries = collections.OrderedDict()
-    for t in sorted(voted):
-        entries[t] = []
-        for bits in (32, 128):
-            rs = [(s, e) for b, s, e in voted[t] if b == bits]
-            for s, e in merge_ranges(rs):
-                entries[t].extend((n, p, bits) for n, p in range_to_cidrs(s, e, bits))
+    def to_entries(d):
+        out = collections.OrderedDict()
+        for t in sorted(d):
+            out[t] = []
+            for bits in (32, 128):
+                rs = [(s, e) for b, s, e in d[t] if b == bits]
+                for s, e in merge_ranges(rs):
+                    out[t].extend((n, p, bits) for n, p in range_to_cidrs(s, e, bits))
+        return out
 
+    entries = to_entries(voted)
+    priority_entries = to_entries(priority_all)
     write_geoip_dat(os.path.join(args.out, 'geoip-resolved.dat'), entries.items())
+    write_geoip_dat(os.path.join(args.out, 'geoip-resolved-priority.dat'),
+                    priority_entries.items())
     nq, nlow = write_review(os.path.join(args.out, 'review-queue.csv'), review)
     full = dict(sources)
     full['resolved'] = voted
-    full['priority'] = priority_v4
+    full['priority'] = priority_all
     acc = accuracy(full, rir, ips)
     acc['method_comparison'] = cmp
     with open(os.path.join(args.out, 'accuracy.json'), 'w', encoding='utf-8') as f:
@@ -553,6 +566,8 @@ def main():
                           for k, v in extra_info.items()},
         'review_queue': 'review-queue.csv：源间国家判定不一致的网段，margin 越低越该人工核对',
         'resolved_dat': 'geoip-resolved.dat：加权投票裁决版，国家 tag 互斥；服务 tag 原样保留',
+        'priority_dat': 'geoip-resolved-priority.dat：旧字典序优先级版，对 RIR 一致率更高但锚向注册国；'
+                        '看重贴近 RIR 注册国口径时选用',
         'union_dat': 'geoip.dat 仍是全部 IP 源的并集，语义与下载链接不变',
         'service_tags': services,
         'resolved_tags': len(entries),
@@ -567,8 +582,9 @@ def main():
     with open(ver_path, 'w', encoding='utf-8') as f:
         json.dump(ver, f, indent=2, ensure_ascii=False)
         f.write('\n')
-    with open(os.path.join(args.out, 'geoip-resolved.dat.sha256'), 'w', encoding='utf-8') as f:
-        f.write('%s  geoip-resolved.dat\n' % sha256(os.path.join(args.out, 'geoip-resolved.dat')))
+    for name in ('geoip-resolved.dat', 'geoip-resolved-priority.dat'):
+        with open(os.path.join(args.out, name + '.sha256'), 'w', encoding='utf-8') as f:
+            f.write('%s  %s\n' % (sha256(os.path.join(args.out, name)), name))
 
     print('[done] voted: %d tags, %d v4 + %d v6 CIDRs, review rows %d (low-margin %d), %.1fs'
           % (len(entries), ver['aggregation']['resolved_v4_cidrs'],
