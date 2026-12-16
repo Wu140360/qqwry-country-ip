@@ -71,7 +71,7 @@
       "tags": 240
     }
   },
-  "generated_utc": "2026-12-16T00:31:56Z",
+  "generated_utc": "2026-12-16T00:45:41Z",
   "merge": "tag-wise union of 7 IP sources, overlapping/adjacent CIDRs merged",
   "source_count": 7,
   "source_integrity": "asserted: merged address set == union of ALL sources, for every tag and IP version (no address dropped, no gap swallowed)",
@@ -496,7 +496,7 @@
       "delegated-lacnic-latest",
       "delegated-ripencc-latest"
     ],
-    "rir_snapshot": "2026-12-16T00:31:57Z",
+    "rir_snapshot": "2026-12-16T00:45:42Z",
     "rir_fingerprint": "6929bf06537cdab2ca8aa430950eaade0dc8119602574d79aa8da8a401dc847b",
     "extra_sources_fingerprint": "3f04c791efa7eb41e1a1ebb116d70a5123fe1488a60345e82ee38ee5bb5c2592",
     "extra_sources": {
@@ -553,6 +553,7 @@
     },
     "review_queue": "review-queue.csv：源间国家判定不一致的网段，margin 越低越该人工核对",
     "resolved_dat": "geoip-resolved.dat：加权投票裁决版，国家 tag 互斥；服务 tag 原样保留",
+    "priority_dat": "geoip-resolved-priority.dat：旧字典序优先级版，对 RIR 一致率更高但锚向注册国；看重贴近 RIR 注册国口径时选用",
     "union_dat": "geoip.dat 仍是全部 IP 源的并集，语义与下载链接不变",
     "service_tags": [
       "cloudflare",
