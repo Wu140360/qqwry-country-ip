@@ -33,7 +33,7 @@
 | `review-queue.csv.gz` | 待核对队列：任意两源国家判定不一致的网段 | [Release 固定链接](https://github.com/Wu140360/qqwry-country-ip/releases/latest/download/review-queue.csv.gz) |
 | `version.json` | 全部源的版本/指纹、优先级、CIDR 数、cn 与服务类别重叠统计、各文件 sha256 | [raw](https://raw.githubusercontent.com/Wu140360/qqwry-country-ip/main/version.json) |
 
-**加源会让产物变大，这是预期内的**。两源时代并集版 14.1 MB / 极简版 120 KB；5 源本地验证时为 23.1 MB / 322 KB，CI 上 7 源会再大一些。原因不是加脏数据，而是更多源把网段之间的碎片空隙补上、并纳入更多 IPv6 段：各源对 CN 的**独有** IPv4 地址只占自身 CN 段的 0.0%–2.2%，说明彼此高度一致，新增的主要是边界碎片和 IPv6 覆盖。极简版几百 KB 对 mosdns 毫无压力。
+**加源会让产物变大，这是预期内的**。两源时代并集版 14.1 MB / 极简版 120 KB；7 源上线后为 **23.9 MB / 329 KB**（并集版 1,450,703 条 CIDR，裁决版 21.2 MB）。原因不是加脏数据，而是更多源把网段之间的碎片空隙补上、并纳入更多 IPv6 段：本地 5 源验证时，各源对 CN 的**独有** IPv4 地址只占自身 CN 段的 0.0%–2.2%，说明彼此高度一致，新增的主要是边界碎片和 IPv6 覆盖。极简版三百多 KB 对 mosdns 毫无压力。
 
 `merge.py` 内置 `assert_exact_union()`：对**每个 tag × IPv4/IPv6** 逐一比对，要求"并集版地址集合"与"全部源并集地址集合"的排序不交叠区间列表完全相等，否则构建失败。既不会漏地址，也不会把段间空隙吞进去造成误判；`version.json` 的 `source_integrity` 记录了这条断言。`verify.py` 对裁决版则断言**国家 tag 之间零重叠**、服务 tag 一个不少。
 
@@ -67,11 +67,26 @@ remove,cn,203.0.113.0/24,人工核对后确认非境内
 
 **3. 不确定性显性化：待核对队列**
 
-只要**任意两个源**的国家判定不一致，该网段就进 `review-queue.csv`，字段含 `ip_version,start,end,disagreeing_sources,labels,winner,scene,reason`——把"不确定"摆出来，由人采纳或忽略，而不是硬编一个答案糊弄过去。相邻且判定相同的段已合并，Release 里提供 gzip 版。
+只要**任意两个源**的国家判定不一致，该网段就进 `review-queue.csv`，字段含 `ip_version,start,end,disagreeing_sources,labels,winner,scene,reason`——把"不确定"摆出来，由人采纳或忽略，而不是硬编一个答案糊弄过去。相邻且判定相同的段已合并；7 源上线后为 799,481 段，Release 里提供 7.4 MB 的 gzip 版。源越多，队列越长，这是"把不确定性显性化"的代价而非缺陷。
 
 **4. RIR 权威基准做量化对账**
 
-`accuracy.json` / `version.json` 给出每个源与 RIR 注册国的一致率。⚠️ RIR 的 `cc` 是**注册国**而非物理位置，跨境 hosting / anycast 会让所有源一起错；一致率的分母是「该源有国家标签且 RIR 也有标签」的样本，用途是**比较与量化**，不是绝对准确率，更不能直接当成优先级结论（见上面 iptoasn 的例子）。
+`accuracy.json` / `version.json` 给出每个源与 RIR 注册国的一致率。CI 用当日实时 RIR、20 万固定种子 IPv4 样本的实测结果：
+
+| 源 | 一致率 | 备注 |
+| --- | --- | --- |
+| `server_country` | **97.02%** | PDDL 日更，物理服务器侧 |
+| `user_country` | 97.00% | PDDL 日更，终端用户侧 |
+| `geolite2` | 94.81% | GeoLite2 官方转换，每周两次 |
+| `loyalsoldier` | 94.74% | 与文章里 MaxMind 95.0% 基本吻合 |
+| `dbip` | 91.82% | DB-IP Lite，月度 |
+| `qqwry` | 91.07% | 与文章里纯真 90.1% 基本吻合 |
+| `iptoasn` | 95.55% | **基准同源，虚高，已降级** |
+| `resolved`（裁决版） | 见 accuracy.json | 由上述优先级生成 |
+
+由此生成的实际优先级：国内 `qqwry > server_country > user_country > geolite2 > loyalsoldier > dbip > iptoasn > rir`（纯真置顶）；国外 `server_country > user_country > geolite2 > loyalsoldier > dbip > qqwry > iptoasn > rir`。两个 PDDL 日更源排在最前，是这次扩源最直接的收益。
+
+⚠️ RIR 的 `cc` 是**注册国**而非物理位置，跨境 hosting / anycast 会让所有源一起错；一致率的分母是「该源有国家标签且 RIR 也有标签」的样本，用途是**比较与量化**，不是绝对准确率，更不能直接当成优先级结论（见上面 iptoasn 的例子）。
 
 **5. 洗库链**
 
