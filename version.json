@@ -71,7 +71,7 @@
       "tags": 240
     }
   },
-  "generated_utc": "2026-12-16T00:45:41Z",
+  "generated_utc": "2026-12-16T01:50:15Z",
   "merge": "tag-wise union of 7 IP sources, overlapping/adjacent CIDRs merged",
   "source_count": 7,
   "source_integrity": "asserted: merged address set == union of ALL sources, for every tag and IP version (no address dropped, no gap swallowed)",
@@ -387,6 +387,14 @@
       "v6_ranges": 0
     }
   },
+  "ip2region_union": {
+    "file": "geoip-with-ip2region.dat",
+    "tags": 261,
+    "rows": 1186500,
+    "cidrs": 1466805,
+    "extra_cn_cidrs": 8857,
+    "note": "显式可选的全 8 源并集；ip2region 的 CN 段明显宽于其它源，核心 geoip.dat 与极简版不含它"
+  },
   "files": {
     "geoip.dat": {
       "size": 23920244,
@@ -412,7 +420,8 @@
       "user_country": 0.5,
       "server_country": 0.5,
       "qqwry": 1.0,
-      "dbip": 1.0
+      "dbip": 1.0,
+      "ip2region": 1.0
     },
     "families": {
       "maxmind": [
@@ -428,6 +437,9 @@
       ],
       "dbip": [
         "dbip"
+      ],
+      "ip2region": [
+        "ip2region"
       ]
     },
     "abstain": [
@@ -440,7 +452,7 @@
     "tie_break": "平票按 tag 字典序，保证构建完全可复现",
     "margin_review_threshold": 0.26,
     "rir_role": "AUDIT ONLY + last-resort fallback；一致率不再生成任何权重或优先级",
-    "source_count": 7,
+    "source_count": 8,
     "ip_sources": [
       "qqwry",
       "loyalsoldier",
@@ -448,22 +460,23 @@
       "server_country",
       "geolite2",
       "dbip",
-      "iptoasn"
+      "iptoasn",
+      "ip2region"
     ],
     "rir_accuracy_ranking": [
       {
         "source": "server_country",
-        "consistency": 97.02,
+        "consistency": 97.06,
         "benchmark_aligned": false
       },
       {
         "source": "user_country",
-        "consistency": 97.0,
+        "consistency": 97.04,
         "benchmark_aligned": false
       },
       {
         "source": "geolite2",
-        "consistency": 94.81,
+        "consistency": 94.82,
         "benchmark_aligned": false
       },
       {
@@ -473,17 +486,22 @@
       },
       {
         "source": "dbip",
-        "consistency": 91.82,
+        "consistency": 91.89,
         "benchmark_aligned": false
       },
       {
         "source": "qqwry",
-        "consistency": 91.07,
+        "consistency": 91.01,
+        "benchmark_aligned": false
+      },
+      {
+        "source": "ip2region",
+        "consistency": 90.18,
         "benchmark_aligned": false
       },
       {
         "source": "iptoasn",
-        "consistency": 95.55,
+        "consistency": 95.52,
         "benchmark_aligned": true
       }
     ],
@@ -496,9 +514,22 @@
       "delegated-lacnic-latest",
       "delegated-ripencc-latest"
     ],
-    "rir_snapshot": "2026-12-16T00:45:42Z",
-    "rir_fingerprint": "6929bf06537cdab2ca8aa430950eaade0dc8119602574d79aa8da8a401dc847b",
-    "extra_sources_fingerprint": "3f04c791efa7eb41e1a1ebb116d70a5123fe1488a60345e82ee38ee5bb5c2592",
+    "rir_snapshot": "2026-12-16T01:50:16Z",
+    "rir_fingerprint": "d08835cd0a25b512f639fd5cc91d5944181706cc3c0ec2924670302c646d9f3c",
+    "extra_sources_fingerprint": "08e0d1f6c59b3641c8914fc3898c302459ff9252ecb6eaa43fc1ddc37ca6d0d1",
+    "ip2region_fingerprint": "24d10e51bf549844a944eef657c4cb8f550e108eabe777ba735d0500a2c96a33",
+    "ip2region": {
+      "repo": "https://github.com/lionsoul2014/ip2region",
+      "license": "Apache-2.0 OR MIT",
+      "lineage": "社区数据 + [Data_Updates] Issues + GPS/WIFI 定位等自定义数据",
+      "rows": 1186500,
+      "tags": 245,
+      "files": [
+        "ipv4_source.txt",
+        "ipv6_source.txt"
+      ],
+      "note": "仅参与投票裁决，不并入并集版 cn tag（见 README）"
+    },
     "extra_sources": {
       "user_country": {
         "license": "PDDL 1.0",
@@ -569,16 +600,16 @@
       "twitter"
     ],
     "resolved_tags": 261,
-    "resolved_v4_cidrs": 541603,
-    "resolved_v6_cidrs": 764889,
-    "review_rows": 744630,
-    "low_margin_rows": 274927,
+    "resolved_v4_cidrs": 499921,
+    "resolved_v6_cidrs": 756220,
+    "review_rows": 859337,
+    "low_margin_rows": 330541,
     "correction_rules": 0,
     "method_comparison": {
       "sample_size": 200000,
       "both_labelled": 172342,
-      "different_country": 4406,
-      "different_pct_of_both": 2.56,
+      "different_country": 5051,
+      "different_pct_of_both": 2.93,
       "only_vote": 0,
       "only_priority": 0,
       "note": "不含 RIR，纯粹比较两种裁决法的输出差异"
@@ -594,91 +625,100 @@
     "sources": {
       "qqwry": {
         "sampled": 200000,
-        "comparable": 169908,
-        "agree": 154727,
-        "disagree": 15181,
-        "consistency": 91.07,
+        "comparable": 169804,
+        "agree": 154539,
+        "disagree": 15265,
+        "consistency": 91.01,
         "no_label": 29800,
-        "rir_unknown": 292
+        "rir_unknown": 396
       },
       "loyalsoldier": {
         "sampled": 200000,
-        "comparable": 168467,
-        "agree": 159602,
+        "comparable": 168674,
+        "agree": 159809,
         "disagree": 8865,
         "consistency": 94.74,
         "no_label": 31323,
-        "rir_unknown": 210
+        "rir_unknown": 3
       },
       "user_country": {
         "sampled": 200000,
-        "comparable": 171437,
-        "agree": 166295,
-        "disagree": 5142,
-        "consistency": 97.0,
+        "comparable": 171644,
+        "agree": 166567,
+        "disagree": 5077,
+        "consistency": 97.04,
         "no_label": 28356,
-        "rir_unknown": 207
+        "rir_unknown": 0
       },
       "server_country": {
         "sampled": 200000,
-        "comparable": 171437,
-        "agree": 166328,
-        "disagree": 5109,
-        "consistency": 97.02,
+        "comparable": 171644,
+        "agree": 166600,
+        "disagree": 5044,
+        "consistency": 97.06,
         "no_label": 28356,
-        "rir_unknown": 207
+        "rir_unknown": 0
       },
       "geolite2": {
         "sampled": 200000,
-        "comparable": 171403,
-        "agree": 162513,
+        "comparable": 171610,
+        "agree": 162720,
         "disagree": 8890,
-        "consistency": 94.81,
+        "consistency": 94.82,
         "no_label": 28388,
-        "rir_unknown": 209
+        "rir_unknown": 2
       },
       "dbip": {
         "sampled": 200000,
-        "comparable": 171585,
-        "agree": 157550,
-        "disagree": 14035,
-        "consistency": 91.82,
+        "comparable": 171646,
+        "agree": 157731,
+        "disagree": 13915,
+        "consistency": 91.89,
         "no_label": 27658,
-        "rir_unknown": 757
+        "rir_unknown": 696
       },
       "iptoasn": {
         "sampled": 200000,
-        "comparable": 145090,
-        "agree": 138639,
-        "disagree": 6451,
-        "consistency": 95.55,
+        "comparable": 145256,
+        "agree": 138749,
+        "disagree": 6507,
+        "consistency": 95.52,
         "no_label": 54726,
-        "rir_unknown": 184
+        "rir_unknown": 18
+      },
+      "ip2region": {
+        "sampled": 200000,
+        "comparable": 171646,
+        "agree": 154786,
+        "disagree": 16860,
+        "consistency": 90.18,
+        "no_label": 27658,
+        "rir_unknown": 696
       },
       "resolved": {
         "sampled": 200000,
-        "comparable": 171585,
-        "agree": 162173,
-        "disagree": 9412,
-        "consistency": 94.51,
+        "comparable": 171646,
+        "agree": 161867,
+        "disagree": 9779,
+        "consistency": 94.3,
         "no_label": 27658,
-        "rir_unknown": 757
+        "rir_unknown": 696
       },
       "priority": {
         "sampled": 200000,
-        "comparable": 171585,
-        "agree": 165902,
-        "disagree": 5683,
-        "consistency": 96.69,
+        "comparable": 171646,
+        "agree": 166157,
+        "disagree": 5489,
+        "consistency": 96.8,
         "no_label": 27658,
-        "rir_unknown": 757
+        "rir_unknown": 696
       }
     },
     "method_comparison": {
       "sample_size": 200000,
       "both_labelled": 172342,
-      "different_country": 4406,
-      "different_pct_of_both": 2.56,
+      "different_country": 5051,
+      "different_pct_of_both": 2.93,
       "only_vote": 0,
       "only_priority": 0,
       "note": "不含 RIR，纯粹比较两种裁决法的输出差异"
