@@ -3,79 +3,80 @@
   "seed": 20261216,
   "ip_version": 4,
   "benchmark": "RIR delegated registry country (allocated/assigned)",
-  "note": "RIR cc 是注册国而非物理位置；跨境 hosting/anycast 会让所有源一起错。一致率的分母是「该源有国家标签且 RIR 也有标签」的样本。优先级顺序由本表一致率量化生成，非手工指定。",
+  "role": "AUDIT ONLY -- this metric no longer generates any weight or priority",
+  "note": "RIR cc 是注册国而非物理位置；跨境 hosting/anycast 会让所有源一起错。一致率的分母是「该源有国家标签且 RIR 也有标签」的样本。不得据此把整体判定锚向注册国。",
   "sources": {
     "qqwry": {
       "sampled": 200000,
-      "comparable": 169908,
-      "agree": 154727,
-      "disagree": 15181,
-      "consistency": 91.07,
+      "comparable": 169629,
+      "agree": 159351,
+      "disagree": 10278,
+      "consistency": 93.94,
       "no_label": 29800,
-      "rir_unknown": 292
+      "rir_unknown": 571
     },
     "loyalsoldier": {
       "sampled": 200000,
-      "comparable": 168467,
-      "agree": 159602,
-      "disagree": 8865,
-      "consistency": 94.74,
+      "comparable": 167612,
+      "agree": 154342,
+      "disagree": 13270,
+      "consistency": 92.08,
       "no_label": 31323,
-      "rir_unknown": 210
-    },
-    "user_country": {
-      "sampled": 200000,
-      "comparable": 171437,
-      "agree": 166295,
-      "disagree": 5142,
-      "consistency": 97.0,
-      "no_label": 28356,
-      "rir_unknown": 207
-    },
-    "server_country": {
-      "sampled": 200000,
-      "comparable": 171437,
-      "agree": 166328,
-      "disagree": 5109,
-      "consistency": 97.02,
-      "no_label": 28356,
-      "rir_unknown": 207
+      "rir_unknown": 1065
     },
     "geolite2": {
       "sampled": 200000,
-      "comparable": 171403,
-      "agree": 162513,
-      "disagree": 8890,
-      "consistency": 94.81,
-      "no_label": 28388,
-      "rir_unknown": 209
+      "comparable": 170553,
+      "agree": 157626,
+      "disagree": 12927,
+      "consistency": 92.42,
+      "no_label": 28399,
+      "rir_unknown": 1048
     },
     "dbip": {
       "sampled": 200000,
-      "comparable": 171585,
-      "agree": 157550,
-      "disagree": 14035,
-      "consistency": 91.82,
+      "comparable": 170929,
+      "agree": 153708,
+      "disagree": 17221,
+      "consistency": 89.93,
       "no_label": 27658,
-      "rir_unknown": 757
+      "rir_unknown": 1413
     },
     "iptoasn": {
       "sampled": 200000,
-      "comparable": 145090,
-      "agree": 138639,
-      "disagree": 6451,
-      "consistency": 95.55,
-      "no_label": 54726,
-      "rir_unknown": 184
+      "comparable": 143922,
+      "agree": 136452,
+      "disagree": 7470,
+      "consistency": 94.81,
+      "no_label": 55195,
+      "rir_unknown": 883
     },
     "resolved": {
       "sampled": 200000,
-      "comparable": 171585,
-      "agree": 165902,
-      "disagree": 5683,
-      "consistency": 96.69,
+      "comparable": 170929,
+      "agree": 158807,
+      "disagree": 12122,
+      "consistency": 92.91,
       "no_label": 27658,
-      "rir_unknown": 757
+      "rir_unknown": 1413
+    },
+    "priority": {
+      "sampled": 200000,
+      "comparable": 170929,
+      "agree": 160510,
+      "disagree": 10419,
+      "consistency": 93.9,
+      "no_label": 27658,
+      "rir_unknown": 1413
     }
+  },
+  "method_comparison": {
+    "sample_size": 200000,
+    "both_labelled": 172342,
+    "different_country": 8111,
+    "different_pct_of_both": 4.71,
+    "only_vote": 0,
+    "only_priority": 0,
+    "note": "不含 RIR，纯粹比较两种裁决法的输出差异"
   }
 }

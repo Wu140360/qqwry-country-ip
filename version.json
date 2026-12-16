@@ -402,76 +402,74 @@
     }
   },
   "aggregation": {
-    "method": "场景优先级（由 RIR 一致率量化生成）+ RIR 权威兜底 + 人工修正表（非投票）",
-    "source_count": 7,
+    "method": "血缘分组加权投票 + 人工修正表 + RIR 审计兜底（非字典序优先级）",
+    "why_vote": "所有源只提供同一个字段（国家码），是投票适用场景；字典序优先级等价于退化权重 (1,0,0,...)，且由仅约 6pp 的 RIR 一致率差生成，排序不稳定（2019 快照曾整体倒挂）。",
+    "weight_mode": "family",
+    "weight_description": "lineage-family equal weight (benchmark-independent)",
+    "weights": {
+      "loyalsoldier": 0.5,
+      "geolite2": 0.5,
+      "qqwry": 1.0,
+      "dbip": 1.0
+    },
+    "families": {
+      "maxmind": [
+        "loyalsoldier",
+        "geolite2"
+      ],
+      "sapics": [],
+      "cz88": [
+        "qqwry"
+      ],
+      "dbip": [
+        "dbip"
+      ]
+    },
+    "abstain": [
+      "iptoasn",
+      "rir"
+    ],
+    "abstain_reason": "iptoasn 与 RIR 同源、RIR 本身即基准，参与投票属循环论证，会把整体判定锚向注册国；二者仅作审计与最后兜底",
+    "domestic_boost": 1.5,
+    "domestic_boost_note": "国内段（纯真或 RIR 判 CN）给 cz88 家族的显式先验加成，可调常量，非数据推导，不把纯真强制置顶",
+    "tie_break": "平票按 tag 字典序，保证构建完全可复现",
+    "margin_review_threshold": 0.34,
+    "rir_role": "AUDIT ONLY + last-resort fallback；一致率不再生成任何权重或优先级",
+    "source_count": 5,
     "ip_sources": [
       "qqwry",
       "loyalsoldier",
-      "user_country",
-      "server_country",
       "geolite2",
       "dbip",
       "iptoasn"
     ],
     "rir_accuracy_ranking": [
       {
-        "source": "server_country",
-        "consistency": 97.02,
-        "benchmark_aligned": false
-      },
-      {
-        "source": "user_country",
-        "consistency": 97.0,
+        "source": "qqwry",
+        "consistency": 93.94,
         "benchmark_aligned": false
       },
       {
         "source": "geolite2",
-        "consistency": 94.81,
+        "consistency": 92.42,
         "benchmark_aligned": false
       },
       {
         "source": "loyalsoldier",
-        "consistency": 94.74,
+        "consistency": 92.08,
         "benchmark_aligned": false
       },
       {
         "source": "dbip",
-        "consistency": 91.82,
-        "benchmark_aligned": false
-      },
-      {
-        "source": "qqwry",
-        "consistency": 91.07,
+        "consistency": 89.93,
         "benchmark_aligned": false
       },
       {
         "source": "iptoasn",
-        "consistency": 95.55,
+        "consistency": 94.81,
         "benchmark_aligned": true
       }
     ],
-    "benchmark_aligned_note": "iptoasn 由 ASN 注册信息推国家，与 RIR 基准同源、一致率虚高属循环论证；仍并入并集扩大覆盖，但裁决时降级到末尾",
-    "priority_domestic": [
-      "qqwry",
-      "server_country",
-      "user_country",
-      "geolite2",
-      "loyalsoldier",
-      "dbip",
-      "iptoasn",
-      "rir"
-    ],
-    "priority_overseas": [
-      "server_country",
-      "user_country",
-      "geolite2",
-      "loyalsoldier",
-      "dbip",
-      "qqwry",
-      "iptoasn",
-      "rir"
-    ],
-    "domestic_rule": "纯真或 RIR 判为 CN 的段按国内优先级（纯真强制置顶），其余按国外优先级",
     "corrections": "corrections.txt，force > 一切；remove 从指定 tag 剔除",
     "rir_benchmark": "五家 RIR delegated（allocated/assigned），注册国口径",
     "rir_files": [
@@ -481,35 +479,15 @@
       "delegated-lacnic-latest",
       "delegated-ripencc-latest"
     ],
-    "rir_snapshot": "2026-12-16T00:04:43Z",
-    "rir_fingerprint": "6929bf06537cdab2ca8aa430950eaade0dc8119602574d79aa8da8a401dc847b",
-    "extra_sources_fingerprint": "3f04c791efa7eb41e1a1ebb116d70a5123fe1488a60345e82ee38ee5bb5c2592",
+    "rir_snapshot": "2019-09-11 (jsDelivr mirror snapshot; CI fetches live)",
+    "rir_fingerprint": "3af010e42532e308e09911d0b8524aff7dc4bb25ec45de66cfee804ca20d685a",
+    "extra_sources_fingerprint": "1239f1808a93e1529d3c21071d3de88f22adfa7172cc66535acd947ca84bff46",
     "extra_sources": {
-      "user_country": {
-        "license": "PDDL 1.0",
-        "update": "daily",
-        "description": "RIR/BGP/geofeed 汇编，终端用户所在国",
-        "rows": 605750,
-        "files": [
-          "user-country-ipv4.csv",
-          "user-country-ipv6.csv"
-        ]
-      },
-      "server_country": {
-        "license": "PDDL 1.0",
-        "update": "daily",
-        "description": "物理服务器/中继点所在国",
-        "rows": 573100,
-        "files": [
-          "server-country-ipv4.csv",
-          "server-country-ipv6.csv"
-        ]
-      },
       "geolite2": {
         "license": "CC BY-SA 4.0 (MaxMind)",
         "update": "twice weekly",
         "description": "MaxMind GeoLite2 Country 官方转换",
-        "rows": 634441,
+        "rows": 607953,
         "files": [
           "geolite2-country-ipv4.csv",
           "geolite2-country-ipv6.csv"
@@ -519,7 +497,7 @@
         "license": "CC BY 4.0 (DB-IP)",
         "update": "monthly",
         "description": "DB-IP IP-to-Country Lite 商业库精简版",
-        "rows": 711225,
+        "rows": 701668,
         "files": [
           "dbip-country-ipv4.csv",
           "dbip-country-ipv6.csv"
@@ -529,15 +507,15 @@
         "license": "PDDL 1.0",
         "update": "daily",
         "description": "IPtoASN 的 ASN 注册国",
-        "rows": 295611,
+        "rows": 290077,
         "files": [
           "iptoasn-country-ipv4.csv",
           "iptoasn-country-ipv6.csv"
         ]
       }
     },
-    "review_queue": "review-queue.csv：任意两源国家判定不一致的网段，人工采纳或忽略",
-    "resolved_dat": "geoip-resolved.dat：国家 tag 互斥裁决版；服务 tag 原样保留",
+    "review_queue": "review-queue.csv：源间国家判定不一致的网段，margin 越低越该人工核对",
+    "resolved_dat": "geoip-resolved.dat：加权投票裁决版，国家 tag 互斥；服务 tag 原样保留",
     "union_dat": "geoip.dat 仍是全部 IP 源的并集，语义与下载链接不变",
     "service_tags": [
       "cloudflare",
@@ -553,90 +531,101 @@
       "twitter"
     ],
     "resolved_tags": 261,
-    "resolved_v4_cidrs": 436451,
-    "resolved_v6_cidrs": 763105,
-    "review_rows": 799481,
-    "correction_rules": 0
+    "resolved_v4_cidrs": 526760,
+    "resolved_v6_cidrs": 732177,
+    "review_rows": 655101,
+    "low_margin_rows": 617615,
+    "correction_rules": 0,
+    "method_comparison": {
+      "sample_size": 200000,
+      "both_labelled": 172342,
+      "different_country": 8111,
+      "different_pct_of_both": 4.71,
+      "only_vote": 0,
+      "only_priority": 0,
+      "note": "不含 RIR，纯粹比较两种裁决法的输出差异"
+    }
   },
   "accuracy": {
     "sample_size": 200000,
     "seed": 20261216,
     "ip_version": 4,
     "benchmark": "RIR delegated registry country (allocated/assigned)",
-    "note": "RIR cc 是注册国而非物理位置；跨境 hosting/anycast 会让所有源一起错。一致率的分母是「该源有国家标签且 RIR 也有标签」的样本。优先级顺序由本表一致率量化生成，非手工指定。",
+    "role": "AUDIT ONLY -- this metric no longer generates any weight or priority",
+    "note": "RIR cc 是注册国而非物理位置；跨境 hosting/anycast 会让所有源一起错。一致率的分母是「该源有国家标签且 RIR 也有标签」的样本。不得据此把整体判定锚向注册国。",
     "sources": {
       "qqwry": {
         "sampled": 200000,
-        "comparable": 169908,
-        "agree": 154727,
-        "disagree": 15181,
-        "consistency": 91.07,
+        "comparable": 169629,
+        "agree": 159351,
+        "disagree": 10278,
+        "consistency": 93.94,
         "no_label": 29800,
-        "rir_unknown": 292
+        "rir_unknown": 571
       },
       "loyalsoldier": {
         "sampled": 200000,
-        "comparable": 168467,
-        "agree": 159602,
-        "disagree": 8865,
-        "consistency": 94.74,
+        "comparable": 167612,
+        "agree": 154342,
+        "disagree": 13270,
+        "consistency": 92.08,
         "no_label": 31323,
-        "rir_unknown": 210
-      },
-      "user_country": {
-        "sampled": 200000,
-        "comparable": 171437,
-        "agree": 166295,
-        "disagree": 5142,
-        "consistency": 97.0,
-        "no_label": 28356,
-        "rir_unknown": 207
-      },
-      "server_country": {
-        "sampled": 200000,
-        "comparable": 171437,
-        "agree": 166328,
-        "disagree": 5109,
-        "consistency": 97.02,
-        "no_label": 28356,
-        "rir_unknown": 207
+        "rir_unknown": 1065
       },
       "geolite2": {
         "sampled": 200000,
-        "comparable": 171403,
-        "agree": 162513,
-        "disagree": 8890,
-        "consistency": 94.81,
-        "no_label": 28388,
-        "rir_unknown": 209
+        "comparable": 170553,
+        "agree": 157626,
+        "disagree": 12927,
+        "consistency": 92.42,
+        "no_label": 28399,
+        "rir_unknown": 1048
       },
       "dbip": {
         "sampled": 200000,
-        "comparable": 171585,
-        "agree": 157550,
-        "disagree": 14035,
-        "consistency": 91.82,
+        "comparable": 170929,
+        "agree": 153708,
+        "disagree": 17221,
+        "consistency": 89.93,
         "no_label": 27658,
-        "rir_unknown": 757
+        "rir_unknown": 1413
       },
       "iptoasn": {
         "sampled": 200000,
-        "comparable": 145090,
-        "agree": 138639,
-        "disagree": 6451,
-        "consistency": 95.55,
-        "no_label": 54726,
-        "rir_unknown": 184
+        "comparable": 143922,
+        "agree": 136452,
+        "disagree": 7470,
+        "consistency": 94.81,
+        "no_label": 55195,
+        "rir_unknown": 883
       },
       "resolved": {
         "sampled": 200000,
-        "comparable": 171585,
-        "agree": 165902,
-        "disagree": 5683,
-        "consistency": 96.69,
+        "comparable": 170929,
+        "agree": 158807,
+        "disagree": 12122,
+        "consistency": 92.91,
         "no_label": 27658,
-        "rir_unknown": 757
+        "rir_unknown": 1413
+      },
+      "priority": {
+        "sampled": 200000,
+        "comparable": 170929,
+        "agree": 160510,
+        "disagree": 10419,
+        "consistency": 93.9,
+        "no_label": 27658,
+        "rir_unknown": 1413
       }
+    },
+    "method_comparison": {
+      "sample_size": 200000,
+      "both_labelled": 172342,
+      "different_country": 8111,
+      "different_pct_of_both": 4.71,
+      "only_vote": 0,
+      "only_priority": 0,
+      "note": "不含 RIR，纯粹比较两种裁决法的输出差异"
     }
   }
 }

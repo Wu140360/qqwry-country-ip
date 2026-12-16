@@ -27,7 +27,7 @@
 | --- | --- | --- |
 | `geoip-only-cn-private.dat` | **推荐**：`cn` + `private`，全部 7 源的并集。直接替换 mosdns 自带 geoip.dat，`provider:geoip:cn` 一行都不用改 | [raw](https://raw.githubusercontent.com/Wu140360/qqwry-country-ip/main/geoip-only-cn-private.dat) · [jsDelivr 国内加速](https://cdn.jsdelivr.net/gh/Wu140360/qqwry-country-ip@main/geoip-only-cn-private.dat) |
 | `geoip.dat` | **并集版**：同名 tag 取全部源并集，重叠/相邻网段归并去重。261 个 tag（250 国家 + 11 服务/特殊类别） | [Release 固定链接](https://github.com/Wu140360/qqwry-country-ip/releases/latest/download/geoip.dat) |
-| `geoip-resolved.dat` | **裁决版**：国家 tag 互斥（同一 IP 只属于一个国家），服务 tag 原样保留。适合按具体国家分流且在意规则顺序依赖的场景 | [Release 固定链接](https://github.com/Wu140360/qqwry-country-ip/releases/latest/download/geoip-resolved.dat) |
+| `geoip-resolved.dat` | **投票裁决版**：血缘分组加权投票，国家 tag 互斥（同一 IP 只属于一个国家），服务 tag 原样保留。适合按具体国家分流且在意规则顺序依赖的场景 | [Release 固定链接](https://github.com/Wu140360/qqwry-country-ip/releases/latest/download/geoip-resolved.dat) |
 | `cn.txt` | 并集版的 CN CIDR 纯文本，给 `ip_set` 或其它工具 | [raw](https://raw.githubusercontent.com/Wu140360/qqwry-country-ip/main/cn.txt) |
 | `accuracy.json` | RIR 权威基准抽样对账报告（各源一致率） | [raw](https://raw.githubusercontent.com/Wu140360/qqwry-country-ip/main/accuracy.json) |
 | `review-queue.csv.gz` | 待核对队列：任意两源国家判定不一致的网段 | [Release 固定链接](https://github.com/Wu140360/qqwry-country-ip/releases/latest/download/review-queue.csv.gz) |
@@ -37,24 +37,37 @@
 
 `merge.py` 内置 `assert_exact_union()`：对**每个 tag × IPv4/IPv6** 逐一比对，要求"并集版地址集合"与"全部源并集地址集合"的排序不交叠区间列表完全相等，否则构建失败。既不会漏地址，也不会把段间空隙吞进去造成误判；`version.json` 的 `source_integrity` 记录了这条断言。`verify.py` 对裁决版则断言**国家 tag 之间零重叠**、服务 tag 一个不少。
 
-## 多源聚合（非投票）
+## 多源聚合：血缘分组加权投票
 
-并集版解决了"是否属于某集合"的布尔匹配，但代价是同一 IP 可以同时命中多个国家 tag。mosdns 按规则顺序匹配，这在意顺序依赖时是个坑。`geoip-resolved.dat` 按文章的方法处理：
+并集版解决了"是否属于某集合"的布尔匹配，但代价是同一 IP 可以同时命中多个国家 tag。mosdns 按规则顺序匹配，这在意顺序依赖时是个坑。`geoip-resolved.dat` 现在用**加权投票**裁决出唯一国家。
 
-**1. 分场景取信，优先级由权威基准量化生成**
+### 为什么不是字典序优先级，也不是按 RIR 一致率加权
 
-写死的是**场景规则**，不是拍脑袋定源的顺序：先用 20 万固定种子的 IPv4 样本对每个源与 RIR delegated 做对账，按一致率降序生成优先级，并把最终顺序写进 `version.json` 的 `aggregation.priority_*` 供审计（同一批样本可复现）。
+之前用「RIR 一致率降序 → 依次取第一个有标签的源」有两个问题，实测都能坐实：
 
-| 场景 | 判定 | 优先级 |
-| --- | --- | --- |
-| 国内 | 纯真或 RIR 判为 `cn` | 纯真强制置顶 → 其余按一致率 → RIR 兜底 |
-| 国外 | 其余 | 按一致率 → RIR 兜底 |
+1. **字典序优先级就是退化的权重** `(1, 0, 0, ...)`，第一个源吃满 100%，对单源偶发错判零容忍。而 7 个源一致率只在 91.07%~97.02% 之间、跨度不到 6pp，用这么窄的差去定"谁说了算"太脆弱——本地用 2019 年 RIR 快照时排序整个倒挂过（纯真 93.94% > MaxMind 92.08%），换成当日 RIR 才恢复正常。
+2. **按 RIR 一致率排序或加权，本质是把整体判定锚向注册国**。RIR `cc` 是注册国而非物理位置，跨境 hosting / anycast 段所有源会一起错，把答案往这边拉是系统性偏差。
 
-服务/特殊类别（`cloudflare`、`google`、`telegram`、`cn-without-bgp`、`private` 等 11 个）**不参与国家裁决**，原样保留 dat 的多标签语义。RIR 只贡献其它源已有的 ISO 国家码，白名单外的 `eu`/`ap` 等非国家码会被丢弃。
+文章说"多源聚合 ≠ 简单投票"，针对的是**字段级分工**（国内省市、运营商、国外 ASN 各源不可替代，投票会串味）。这里所有源只提供同一个字段——ISO 国家码，恰好是投票适用的场景。
 
-一个实测得到的教训，正好印证文章"用权威基准做量化对账"的必要性：**基准同源会造成一致率虚高**。`iptoasn` 由 ASN 注册信息推国家，与 RIR 注册国基准几乎同源，对账拿到全场最高的 94.81%，属于循环论证。所以它仍并入并集扩大覆盖，但在裁决优先级里被强制降级到末尾，只在其它源都不覆盖时生效；`version.json` 的 `benchmark_aligned_note` 记录了这一点。同理，**基准必须新鲜**：本地开发时用 2019 年的 RIR 快照，算出来是纯真 93.94% > MaxMind 92.08%（排序倒挂），换成 CI 拉取的当日 RIR 后恢复为 MaxMind > 纯真。陈旧基准会把结论带偏。
+### 1. 按数据血缘分组，家族等权，组内均分
 
-**2. 人工修正表优先级最高**
+同源源重复计票是投票最大的坑，所以先分组：
+
+| 家族 | 成员 | 家族权重 | 说明 |
+| --- | --- | --- | --- |
+| maxmind | `loyalsoldier`, `geolite2` | 1.0（各 0.5） | 同为 MaxMind GeoLite2 血缘 |
+| sapics | `user_country`, `server_country` | 1.0（各 0.5） | 同为 RIR/BGP/geofeed 汇编 |
+| cz88 | `qqwry` | 1.0 | 纯真 / CZ88 |
+| dbip | `dbip` | 1.0 | DB-IP 商业库精简版 |
+
+**弃权**：`iptoasn`（ASN 注册国）与 RIR 基准同源，参与投票属循环论证——它对账拿到 95.55% 看似很高，其实是拿自己跟自己比。二者仍并入并集扩大覆盖，但**不投票**，RIR 只在所有投票源都弃权时作最后兜底。服务/特殊类别（`cloudflare`、`google`、`telegram`、`cn-without-bgp`、`private` 等 11 个）不参与国家裁决，原样保留多标签语义。
+
+保留一个**弱化的、显式的**场景先验：国内段（纯真或 RIR 判 CN）给 cz88 家族权重 ×1.5，而不是把它强制置顶。这是写在源码里的可调常量（`DOMESTIC_BOOST`），不是数据推导的结论，`version.json` 里也记了。平票按 tag 字典序裁决，保证构建完全可复现。
+
+需要显式锚向注册国时可加 `--weight-mode rir`（用一致率归一化当权重），但**默认与 CI 都用 `family`**。
+
+### 2. 人工修正表优先级最高
 
 [`corrections.txt`](corrections.txt) 按网段覆盖，专门处理"登记在 A 国、实际跑在 B 国"这种**多个源会一起错**的情况（投票救不回来）：
 
@@ -63,34 +76,33 @@ force,us,1.2.3.0/24,跨境 hosting：注册地 CN 实际跑在 US
 remove,cn,203.0.113.0/24,人工核对后确认非境内
 ```
 
-`force` 覆盖一切优先级，`remove` 可从任意 tag（含服务 tag）剔除网段。改完提交，下次构建自动生效。
+`force` 覆盖一切投票结果，`remove` 可从任意 tag（含服务 tag）剔除网段。改完提交，下次构建自动生效。
 
-**3. 不确定性显性化：待核对队列**
+### 3. 不确定性显性化：待核对队列 + 胜出边际
 
-只要**任意两个源**的国家判定不一致，该网段就进 `review-queue.csv`，字段含 `ip_version,start,end,disagreeing_sources,labels,winner,scene,reason`——把"不确定"摆出来，由人采纳或忽略，而不是硬编一个答案糊弄过去。相邻且判定相同的段已合并；7 源上线后为 799,481 段，Release 里提供 7.4 MB 的 gzip 版。源越多，队列越长，这是"把不确定性显性化"的代价而非缺陷。
+只要源间国家判定不一致，该网段就进 `review-queue.csv`，字段含 `ip_version,start,end,voting_sources,weighted_labels,winner,scene,reason,margin`——`weighted_labels` 记下每票的 `源:标签:权重`，`margin` 是「最高票减次高票 / 总票权」。**边际比"是否不一致"更有信息量**：`margin < 0.26`（平票或接近平票）的段才最该人工核对，而 3:1 这类明显多数可以直接信。相邻且判定与边际相同的段已合并，Release 里提供 gzip 版。
 
-**4. RIR 权威基准做量化对账**
+### 4. RIR 基准降级为「只审计、不参与」
 
-`accuracy.json` / `version.json` 给出每个源与 RIR 注册国的一致率。CI 用当日实时 RIR、20 万固定种子 IPv4 样本的实测结果：
+`accuracy.json` / `version.json` 仍给出每个源与 RIR 注册国的一致率，但**不再生成任何权重或优先级**，只是审计与横向参考。CI 用当日实时 RIR、20 万固定种子 IPv4 样本：
 
 | 源 | 一致率 | 备注 |
 | --- | --- | --- |
 | `server_country` | **97.02%** | PDDL 日更，物理服务器侧 |
 | `user_country` | 97.00% | PDDL 日更，终端用户侧 |
 | `geolite2` | 94.81% | GeoLite2 官方转换，每周两次 |
-| `loyalsoldier` | 94.74% | 与文章里 MaxMind 95.0% 基本吻合 |
+| `loyalsoldier` | 94.74% | 与文章里 MaxMind 95.0% 吻合 |
 | `dbip` | 91.82% | DB-IP Lite，月度 |
-| `qqwry` | 91.07% | 与文章里纯真 90.1% 基本吻合 |
-| `iptoasn` | 95.55% | **基准同源，虚高，已降级** |
-| `resolved`（裁决版） | **96.69%** | 由上述优先级生成，高于每一个非同源单源 |
+| `qqwry` | 91.07% | 与文章里纯真 90.1% 吻合 |
+| `iptoasn` | 95.55% | **基准同源，虚高，弃权** |
 
-由此生成的实际优先级：国内 `qqwry > server_country > user_country > geolite2 > loyalsoldier > dbip > iptoasn > rir`（纯真置顶）；国外 `server_country > user_country > geolite2 > loyalsoldier > dbip > qqwry > iptoasn > rir`。两个 PDDL 日更源排在最前，是这次扩源最直接的收益。
+`accuracy.json` 同时给出投票版（`resolved`）与旧字典序优先级版（`priority`）的一致率，以及 `method_comparison`——**不含 RIR、纯粹比较两种方法输出差异**的采样结果。投票版不追求让 RIR 一致率最大化，这是设计目标而非缺陷；评价它请同时看边际分布与源间共识，别只盯一个锚定指标。
 
-⚠️ RIR 的 `cc` 是**注册国**而非物理位置，跨境 hosting / anycast 会让所有源一起错；一致率的分母是「该源有国家标签且 RIR 也有标签」的样本，用途是**比较与量化**，不是绝对准确率，更不能直接当成优先级结论（见上面 iptoasn 的例子）。
+⚠️ RIR 的 `cc` 是**注册国**而非物理位置，跨境 hosting / anycast 会让所有源一起错；一致率的分母是「该源有国家标签且 RIR 也有标签」的样本，用途是**比较与量化**，不是绝对准确率。
 
-**5. 洗库链**
+### 5. 洗库链
 
-CI 每天定时拉全源（2 个原库 + 5 个 sapics CSV × IPv4/IPv6 + 五家 RIR delegated）→ 逐文件 sha256 校验 → 抽样对账 → 并集版 + 裁决版 + 报告 → 校验 → 提交 → 发布。全自动，库只在服务端（Actions runner）一处更新，客户端只认下载链接。
+CI 每天定时拉全源（2 个原库 + 5 个 sapics CSV × IPv4/IPv6 + 五家 RIR delegated）→ 逐文件 sha256 校验 → 抽样对账 → 并集版 + 投票裁决版 + 报告 → 校验 → 提交 → 发布。全自动，库只在服务端（Actions runner）一处更新，客户端只认下载链接。
 
 ## 在 mosdns 里替换自带 geoip
 
@@ -136,7 +148,7 @@ plugins:
 ## 自动更新
 
 - `.github/workflows/build.yml` 每天 UTC 19:23 检查全部上游：纯真用 4 KiB 的 HTTP Range 读 ipdb 元数据 `build` 时间戳，Loyalsoldier 用 76 字节的 `geoip.dat.sha256sum`，RIR 用五份 delegated 的合并指纹，sapics 用 10 份 CSV 的合并指纹。全部没变就空跑。
-- 任一变化即下载全量 → `merge.py` 并集去重（含全源并集等价断言）→ `aggregate.py` 量化优先级裁决 + RIR 对账 + 修正表 + 待核对队列 → `verify.py` 校验 protobuf / 互斥性 / sha256 → 提交小文件 → 刷新 `latest` Release。sapics 资产下载失败时自动退回其 git tag 镜像，并跳过缺失源而不是让构建挂掉。
+- 任一变化即下载全量 → `merge.py` 并集去重（含全源并集等价断言）→ `aggregate.py` 血缘加权投票 + RIR 审计对账 + 修正表 + 待核对队列 + 方法对比 → `verify.py` 校验 protobuf / 互斥性 / sha256 → 提交小文件 → 刷新 `latest` Release。sapics 资产下载失败时自动退回其 git tag 镜像，并跳过缺失源而不是让构建挂掉。
 - 也可以到 Actions 页手动 `Run workflow`，勾选 `force` 无视时间戳强制重建。
 - 构建与推送使用 Actions 自带的 `GITHUB_TOKEN`，仓库里**不需要、也不应存放任何个人访问令牌**。
 

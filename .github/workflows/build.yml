@@ -160,13 +160,13 @@ jobs:
           python3 merge.py --qqwry qqwry.ipdb --loyalsoldier ls-geoip.dat \
             --ls-sha "$LS_SHA" --sources-dir sources --out .
 
-      # ---- 洗库链 5/6：多源聚合（量化优先级 + RIR 对账 + 修正表 + 待核对队列） ----
-      - name: Multi-source aggregation
+      # ---- 洗库链 5/6：多源聚合（血缘加权投票 + RIR 审计 + 修正表 + 待核对队列） ----
+      - name: Weighted-vote aggregation
         if: steps.check.outputs.changed == 'true'
         run: |
           python3 aggregate.py --qqwry qqwry.ipdb --loyalsoldier ls-geoip.dat \
             --sources-dir sources --rir-dir rir --corrections corrections.txt \
-            --out . --rir-date "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            --weight-mode family --out . --rir-date "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           gzip -k -f review-queue.csv
 
       - name: Verify protobuf and checksums
@@ -211,5 +211,5 @@ jobs:
           else
             gh release create latest $files \
               --title 'Multi-source country GeoIP (rolling)' \
-              --notes "Aggregated from qqwry.ipdb (build $QBUILD), Loyalsoldier/geoip, five sapics/ip-location-db country databases and five RIR delegated registries. IPv4 + IPv6, country-level tags."
+              --notes "7 country-level IP sources in union, plus a lineage-family weighted-vote resolved edition. Five RIR delegated registries used for audit and fallback only. IPv4 + IPv6."
           fi
