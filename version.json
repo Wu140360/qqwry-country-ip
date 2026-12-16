@@ -9,11 +9,48 @@
       "repo": "https://github.com/Loyalsoldier/geoip",
       "file": "https://raw.githubusercontent.com/Loyalsoldier/geoip/release/geoip.dat",
       "sha256": "51f2d65dc6427334235b09e1477963c087241d25f0c16bbf9da744d1f4b51013"
+    },
+    "geolite2": {
+      "repo": "https://github.com/sapics/ip-location-db",
+      "assets": [
+        "https://github.com/sapics/ip-location-db/releases/download/latest/geolite2-country-ipv4.csv",
+        "https://github.com/sapics/ip-location-db/releases/download/latest/geolite2-country-ipv6.csv"
+      ],
+      "license": "CC BY-SA 4.0 (MaxMind)",
+      "update": "twice weekly",
+      "description": "MaxMind GeoLite2 Country 官方转换",
+      "rows": 607953,
+      "tags": 250
+    },
+    "dbip": {
+      "repo": "https://github.com/sapics/ip-location-db",
+      "assets": [
+        "https://github.com/sapics/ip-location-db/releases/download/latest/dbip-country-ipv4.csv",
+        "https://github.com/sapics/ip-location-db/releases/download/latest/dbip-country-ipv6.csv"
+      ],
+      "license": "CC BY 4.0 (DB-IP)",
+      "update": "monthly",
+      "description": "DB-IP IP-to-Country Lite 商业库精简版",
+      "rows": 701668,
+      "tags": 250
+    },
+    "iptoasn": {
+      "repo": "https://github.com/sapics/ip-location-db",
+      "assets": [
+        "https://github.com/sapics/ip-location-db/releases/download/latest/iptoasn-country-ipv4.csv",
+        "https://github.com/sapics/ip-location-db/releases/download/latest/iptoasn-country-ipv6.csv"
+      ],
+      "license": "PDDL 1.0",
+      "update": "daily",
+      "description": "IPtoASN 的 ASN 注册国",
+      "rows": 290077,
+      "tags": 239
     }
   },
-  "generated_utc": "2026-12-15T23:45:54Z",
-  "merge": "tag-wise union, overlapping/adjacent CIDRs merged",
-  "source_integrity": "asserted: merged address set == union of both sources, for every tag and IP version (no address dropped, no gap swallowed)",
+  "generated_utc": "2026-12-16T00:00:20Z",
+  "merge": "tag-wise union of 5 IP sources, overlapping/adjacent CIDRs merged",
+  "source_count": 5,
+  "source_integrity": "asserted: merged address set == union of ALL sources, for every tag and IP version (no address dropped, no gap swallowed)",
   "tags": [
     "ad",
     "ae",
@@ -291,14 +328,14 @@
     "tor",
     "twitter"
   ],
-  "v4_cidrs": 568426,
-  "v6_cidrs": 381273,
-  "cn_cidrs": 8514,
+  "v4_cidrs": 685302,
+  "v6_cidrs": 739459,
+  "cn_cidrs": 19824,
   "cn_overlap_with_service_tags": {
     "cloudflare": {
-      "v4_addrs": 768,
-      "v4_ranges": 2,
-      "v6_ranges": 237
+      "v4_addrs": 4460,
+      "v4_ranges": 136,
+      "v6_ranges": 781
     },
     "cloudfront": {
       "v4_addrs": 10112,
@@ -306,14 +343,19 @@
       "v6_ranges": 3
     },
     "cn-without-bgp": {
-      "v4_addrs": 54896956,
-      "v4_ranges": 3011,
-      "v6_ranges": 2532
+      "v4_addrs": 58901760,
+      "v4_ranges": 4123,
+      "v6_ranges": 2616
+    },
+    "fastly": {
+      "v4_addrs": 14,
+      "v4_ranges": 11,
+      "v6_ranges": 11
     },
     "google": {
-      "v4_addrs": 512,
-      "v4_ranges": 2,
-      "v6_ranges": 10
+      "v4_addrs": 825,
+      "v4_ranges": 5,
+      "v6_ranges": 17
     },
     "tor": {
       "v4_addrs": 1,
@@ -323,31 +365,73 @@
   },
   "files": {
     "geoip.dat": {
-      "size": 14074447,
-      "sha256": "465eb4a77d8e3a38baa7872d8f7a4bbc34e188ed103377c189723b65634914bd"
+      "size": 23123276,
+      "sha256": "1206ad93d7f99a58d8c871b9934c8c343070169c4e0b251bad91bfd85e596146"
     },
     "geoip-only-cn-private.dat": {
-      "size": 120424,
-      "sha256": "30cd82814d2bcaf513201d0abe34ccf71f9b52012029e973acfef6f6d069dc63"
+      "size": 322214,
+      "sha256": "eacec7a1f1306dcbf0ea74b62a45f3aaee74b8dc1a49a479083d729370d4f54f"
     },
     "cn.txt": {
-      "size": 135954,
-      "sha256": "e0889b7bf9a1f7755db1e6a0c4f6cca54bde431dfd466a5aa361b12dddd30ce0"
+      "size": 352193,
+      "sha256": "3131922b1cf932f78176e3cdefdbaad043057a42bd8331315f0a5b14e7b414ad"
     }
   },
   "aggregation": {
-    "method": "场景优先级 + RIR 权威兜底 + 人工修正表（非投票）",
+    "method": "场景优先级（由 RIR 一致率量化生成）+ RIR 权威兜底 + 人工修正表（非投票）",
+    "source_count": 5,
+    "ip_sources": [
+      "qqwry",
+      "loyalsoldier",
+      "geolite2",
+      "dbip",
+      "iptoasn"
+    ],
+    "rir_accuracy_ranking": [
+      {
+        "source": "qqwry",
+        "consistency": 93.94,
+        "benchmark_aligned": false
+      },
+      {
+        "source": "geolite2",
+        "consistency": 92.42,
+        "benchmark_aligned": false
+      },
+      {
+        "source": "loyalsoldier",
+        "consistency": 92.08,
+        "benchmark_aligned": false
+      },
+      {
+        "source": "dbip",
+        "consistency": 89.93,
+        "benchmark_aligned": false
+      },
+      {
+        "source": "iptoasn",
+        "consistency": 94.81,
+        "benchmark_aligned": true
+      }
+    ],
+    "benchmark_aligned_note": "iptoasn 由 ASN 注册信息推国家，与 RIR 基准同源、一致率虚高属循环论证；仍并入并集扩大覆盖，但裁决时降级到末尾",
     "priority_domestic": [
-      "qqwry(纯真)",
-      "maxmind(Loyalsoldier)",
+      "qqwry",
+      "geolite2",
+      "loyalsoldier",
+      "dbip",
+      "iptoasn",
       "rir"
     ],
     "priority_overseas": [
-      "maxmind(Loyalsoldier)",
-      "qqwry(纯真)",
+      "qqwry",
+      "geolite2",
+      "loyalsoldier",
+      "dbip",
+      "iptoasn",
       "rir"
     ],
-    "domestic_rule": "纯真或 RIR 判为 CN 的段按国内优先级，其余按国外优先级",
+    "domestic_rule": "纯真或 RIR 判为 CN 的段按国内优先级（纯真强制置顶），其余按国外优先级",
     "corrections": "corrections.txt，force > 一切；remove 从指定 tag 剔除",
     "rir_benchmark": "五家 RIR delegated（allocated/assigned），注册国口径",
     "rir_files": [
@@ -357,11 +441,44 @@
       "delegated-lacnic-latest",
       "delegated-ripencc-latest"
     ],
-    "rir_snapshot": "2026-12-15T23:45:54Z",
-    "rir_fingerprint": "6929bf06537cdab2ca8aa430950eaade0dc8119602574d79aa8da8a401dc847b",
-    "review_queue": "review-queue.csv：多源国家判定不一致的网段，人工采纳或忽略",
+    "rir_snapshot": "2019-09-11 (jsDelivr mirror snapshot; CI fetches live)",
+    "rir_fingerprint": "3af010e42532e308e09911d0b8524aff7dc4bb25ec45de66cfee804ca20d685a",
+    "extra_sources_fingerprint": "1239f1808a93e1529d3c21071d3de88f22adfa7172cc66535acd947ca84bff46",
+    "extra_sources": {
+      "geolite2": {
+        "license": "CC BY-SA 4.0 (MaxMind)",
+        "update": "twice weekly",
+        "description": "MaxMind GeoLite2 Country 官方转换",
+        "rows": 607953,
+        "files": [
+          "geolite2-country-ipv4.csv",
+          "geolite2-country-ipv6.csv"
+        ]
+      },
+      "dbip": {
+        "license": "CC BY 4.0 (DB-IP)",
+        "update": "monthly",
+        "description": "DB-IP IP-to-Country Lite 商业库精简版",
+        "rows": 701668,
+        "files": [
+          "dbip-country-ipv4.csv",
+          "dbip-country-ipv6.csv"
+        ]
+      },
+      "iptoasn": {
+        "license": "PDDL 1.0",
+        "update": "daily",
+        "description": "IPtoASN 的 ASN 注册国",
+        "rows": 290077,
+        "files": [
+          "iptoasn-country-ipv4.csv",
+          "iptoasn-country-ipv6.csv"
+        ]
+      }
+    },
+    "review_queue": "review-queue.csv：任意两源国家判定不一致的网段，人工采纳或忽略",
     "resolved_dat": "geoip-resolved.dat：国家 tag 互斥裁决版；服务 tag 原样保留",
-    "union_dat": "geoip.dat 仍是两源并集，语义与下载链接不变",
+    "union_dat": "geoip.dat 仍是全部 IP 源的并集，语义与下载链接不变",
     "service_tags": [
       "cloudflare",
       "cloudfront",
@@ -376,9 +493,9 @@
       "twitter"
     ],
     "resolved_tags": 261,
-    "resolved_v4_cidrs": 578722,
-    "resolved_v6_cidrs": 491044,
-    "review_rows": 325175,
+    "resolved_v4_cidrs": 395345,
+    "resolved_v6_cidrs": 512828,
+    "review_rows": 715844,
     "correction_rules": 0
   },
   "accuracy": {
@@ -386,34 +503,61 @@
     "seed": 20261216,
     "ip_version": 4,
     "benchmark": "RIR delegated registry country (allocated/assigned)",
-    "note": "RIR cc 是注册国而非物理位置；跨境 hosting/anycast 会让所有源一起错。一致率的分母是「该源有国家标签且 RIR 也有标签」的样本。",
+    "note": "RIR cc 是注册国而非物理位置；跨境 hosting/anycast 会让所有源一起错。一致率的分母是「该源有国家标签且 RIR 也有标签」的样本。优先级顺序由本表一致率量化生成，非手工指定。",
     "sources": {
       "qqwry": {
         "sampled": 200000,
-        "comparable": 169908,
-        "agree": 154727,
-        "disagree": 15181,
-        "consistency": 91.07,
+        "comparable": 169629,
+        "agree": 159351,
+        "disagree": 10278,
+        "consistency": 93.94,
         "no_label": 29800,
-        "rir_unknown": 292
+        "rir_unknown": 571
       },
-      "maxmind": {
+      "loyalsoldier": {
         "sampled": 200000,
-        "comparable": 168467,
-        "agree": 159602,
-        "disagree": 8865,
-        "consistency": 94.74,
+        "comparable": 167612,
+        "agree": 154342,
+        "disagree": 13270,
+        "consistency": 92.08,
         "no_label": 31323,
-        "rir_unknown": 210
+        "rir_unknown": 1065
+      },
+      "geolite2": {
+        "sampled": 200000,
+        "comparable": 170553,
+        "agree": 157626,
+        "disagree": 12927,
+        "consistency": 92.42,
+        "no_label": 28399,
+        "rir_unknown": 1048
+      },
+      "dbip": {
+        "sampled": 200000,
+        "comparable": 170929,
+        "agree": 153708,
+        "disagree": 17221,
+        "consistency": 89.93,
+        "no_label": 27658,
+        "rir_unknown": 1413
+      },
+      "iptoasn": {
+        "sampled": 200000,
+        "comparable": 143922,
+        "agree": 136452,
+        "disagree": 7470,
+        "consistency": 94.81,
+        "no_label": 55195,
+        "rir_unknown": 883
       },
       "resolved": {
         "sampled": 200000,
-        "comparable": 171585,
-        "agree": 162421,
-        "disagree": 9164,
-        "consistency": 94.66,
-        "no_label": 27955,
-        "rir_unknown": 460
+        "comparable": 170929,
+        "agree": 160510,
+        "disagree": 10419,
+        "consistency": 93.9,
+        "no_label": 27658,
+        "rir_unknown": 1413
       }
     }
   }

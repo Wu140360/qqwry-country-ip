@@ -127,6 +127,11 @@ def main():
         ov6 = country_overlap(entries, 128)
         assert ov6 == 0, 'resolved: IPv6 country tags overlap on %d addresses' % ov6
         assert len(tags) == ver['aggregation']['resolved_tags'], 'resolved tag count mismatch'
+        assert set(tags) <= set(ver['tags']), 'resolved introduced a tag absent from union version'
+        # 国家 tag 在裁决中可能被更高优先级源完全覆盖而变空，属正常；
+        # 但服务/特殊 tag 必须全部保留。
+        missing_svc = set(ver['service_tags']) - set(tags)
+        assert not missing_svc, 'resolved dropped service tags: %s' % sorted(missing_svc)
     print('%s: tags=%d cidrs=%d cn=%s private=%s%s' %
           (path, len(tags), total, 'cn' in tags, 'private' in tags,
            ' [country tags asserted mutually exclusive]' if resolved else ''))

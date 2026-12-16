@@ -1,18 +1,23 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Merge two country-level GeoIP sources into one v2ray/mosdns geoip.dat:
+Merge country-level GeoIP sources into one v2ray/mosdns geoip.dat:
 
   A) nmgliangwei/qqwry.ipdb  (纯真 -> IPIP.net ipdb, IPv4 + IPv6)
   B) Loyalsoldier/geoip       (release 分支 geoip.dat, MaxMind GeoLite2 +
                               gaoyifan/china-operator-ip + 服务/CDN 类别)
+  C) sapics/ip-location-db 的 5 个独立国家库（--sources-dir）:
+     user-country / server-country / geolite2-country / dbip-country /
+     iptoasn-country，统一 `start,end,cc` CSV，日更~周更~月更。
 
-Only ISO country codes are extracted from A; B's country tags and its extra
-service/CDN tags (cloudflare, google, telegram, ...) are kept. Everything is
-normalised to lower-case tags (mosdns lower-cases country_code when loading a
+Only ISO country codes are extracted from A and C; B's country tags and its
+extra service/CDN tags (cloudflare, google, telegram, ...) are kept. Everything
+is normalised to lower-case tags (mosdns lower-cases country_code when loading a
 dat file, and *overwrites* duplicate entries -- so one tag must appear exactly
 once). Within every tag, overlapping and adjacent CIDRs are merged into the
 smallest aligned CIDR set: that's the "去重" part.
+
+RIR delegated 数据不进并集版：它是注册国基准与裁决兜底，不是地理位置声明。
 
 Pure Python standard library.
 """
@@ -30,6 +35,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build import (IPDB, PRIVATE, merge_ranges, range_to_cidrs,
                    write_geoip_dat, sha256)
 from verify import fields
+from sources import load_dir as load_extra_sources, UPDATES
 
 
 # --------------------------------------------------------------------------
@@ -121,19 +127,23 @@ def sorted_ranges(cidrs, bits):
                          for n, p, b in cidrs if b == bits])
 
 
-def assert_exact_union(merged, q, l):
-    """Hard guarantee: merged == union of both sources, address for address.
+def assert_exact_union(merged, sources):
+    """Hard guarantee: merged == union of ALL sources, address for address.
 
-    For every tag and IP version, the sorted disjoint range sets must be
-    identical -- no address dropped, and no gap accidentally swallowed.
-    This is checked on every build so a future refactor cannot silently
-    shrink the dataset.
+    sources: {name: {tag: [(bits,s,e)]}}. For every tag and IP version, the
+    sorted disjoint range sets must be identical -- no address dropped, and no
+    gap accidentally swallowed. Checked on every build so a future refactor
+    cannot silently shrink the dataset.
     """
-    tags = sorted(set(merged) | set(q) | set(l) | {'private'})
+    all_tags = set(merged) | {'private'}
+    for d in sources.values():
+        all_tags |= set(d)
+    tags = sorted(all_tags)
     for tag in tags:
         for bits in (32, 128):
-            src = [(s, e) for b, s, e in q.get(tag, []) if b == bits]
-            src += [(s, e) for b, s, e in l.get(tag, []) if b == bits]
+            src = []
+            for d in sources.values():
+                src += [(s, e) for b, s, e in d.get(tag, []) if b == bits]
             if tag == 'private':
                 src += [(s, e) for b, s, e in private_ranges() if b == bits]
             u = merge_ranges(src)
@@ -147,7 +157,7 @@ def assert_exact_union(merged, q, l):
                             'address set changed: tag=%s v%d at range %d union=%s merged=%s'
                             % (tag, bits, i, a, b))
                 raise AssertionError('address set changed: tag=%s v%d' % (tag, bits))
-    return len(tags)
+    return len(tags), len(sources)
 
 
 def main():
@@ -155,6 +165,8 @@ def main():
     ap.add_argument('--qqwry', default='qqwry.ipdb')
     ap.add_argument('--loyalsoldier', default='geoip.dat.input')
     ap.add_argument('--ls-sha', default='', help='sha256 of upstream geoip.dat')
+    ap.add_argument('--sources-dir', default='sources',
+                    help='dir with <name>-ipv4.csv / <name>-ipv6.csv')
     ap.add_argument('--out', default='.')
     args = ap.parse_args()
     os.makedirs(args.out, exist_ok=True)
@@ -162,21 +174,28 @@ def main():
 
     qbuild, q = qqwry_ranges(args.qqwry)
     l = parse_dat(args.loyalsoldier)
+    valid_cc = {t for t in l if len(t) == 2} | {t for t in q if len(t) == 2}
+    extra, extra_info = load_extra_sources(args.sources_dir, valid_cc=valid_cc)
+    sources = collections.OrderedDict([('qqwry', q), ('loyalsoldier', l)])
+    sources.update(extra)
+    print('[info] %d sources: %s' % (len(sources), ', '.join(sources)), file=sys.stderr)
     print('[info] qqwry: %d tags / %d ranges; loyalsoldier: %d tags / %d CIDRs'
           % (len(q), sum(len(x) for x in q.values()),
              len(l), sum(len(x) for x in l.values())), file=sys.stderr)
 
-    all_tags = sorted(set(q) | set(l) | {'private'})
+    all_tags = sorted(set().union(*[set(d) for d in sources.values()]) | {'private'})
     merged = collections.OrderedDict()
     for tag in all_tags:
-        rs = list(q.get(tag, [])) + list(l.get(tag, []))
+        rs = []
+        for d in sources.values():
+            rs.extend(d.get(tag, []))
         if tag == 'private':
             rs += private_ranges()
         merged[tag] = dedup_tag(rs)
 
-    checked = assert_exact_union(merged, q, l)
-    print('[check] %d tags x 2 IP versions: merged address set == union of both sources'
-          % checked, file=sys.stderr)
+    checked, nsrc = assert_exact_union(merged, sources)
+    print('[check] %d tags x 2 IP versions: merged address set == union of %d sources'
+          % (checked, nsrc), file=sys.stderr)
 
     # conflict report: how much of `cn` is also claimed by service/CDN lists
     cn4, cn6 = sorted_ranges(merged['cn'], 32), sorted_ranges(merged['cn'], 128)
@@ -215,11 +234,23 @@ def main():
                 'file': 'https://raw.githubusercontent.com/Loyalsoldier/geoip/release/geoip.dat',
                 'sha256': args.ls_sha or sha256(args.loyalsoldier),
             },
+            **{
+                name: {
+                    'repo': 'https://github.com/sapics/ip-location-db',
+                    'assets': [UPDATES + '/' + f for f in i['files']],
+                    'license': i['license'], 'update': i['update'],
+                    'description': i['description'], 'rows': i['rows'],
+                    'tags': i['tags'],
+                }
+                for name, i in extra_info.items()
+            },
         },
         'generated_utc': datetime.datetime.now(datetime.timezone.utc)
                          .strftime('%Y-%m-%dT%H:%M:%SZ'),
-        'merge': 'tag-wise union, overlapping/adjacent CIDRs merged',
-        'source_integrity': 'asserted: merged address set == union of both sources, '
+        'merge': 'tag-wise union of %d IP sources, overlapping/adjacent CIDRs merged'
+                 % len(sources),
+        'source_count': len(sources),
+        'source_integrity': 'asserted: merged address set == union of ALL sources, '
                             'for every tag and IP version (no address dropped, no gap swallowed)',
         'tags': all_tags,
         'countries': countries,

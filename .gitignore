@@ -3,6 +3,7 @@ head.bin
 ls-geoip.dat
 ls.sha256sum
 rir/
+sources/
 __pycache__/
 *.pyc
 geoip.dat
