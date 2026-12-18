@@ -2,8 +2,8 @@
   "sources": {
     "qqwry.ipdb": {
       "repo": "https://github.com/nmgliangwei/qqwry.ipdb",
-      "build": 1796833807,
-      "build_utc": "2026-12-09T16:30:07Z"
+      "build": 1797586165,
+      "build_utc": "2026-12-18T09:29:25Z"
     },
     "Loyalsoldier/geoip": {
       "repo": "https://github.com/Loyalsoldier/geoip",
@@ -19,7 +19,7 @@
       "license": "PDDL 1.0",
       "update": "daily",
       "description": "RIR/BGP/geofeed 汇编，终端用户所在国",
-      "rows": 606478,
+      "rows": 606651,
       "tags": 250
     },
     "server_country": {
@@ -31,7 +31,7 @@
       "license": "PDDL 1.0",
       "update": "daily",
       "description": "物理服务器/中继点所在国",
-      "rows": 573774,
+      "rows": 573949,
       "tags": 250
     },
     "geolite2": {
@@ -71,7 +71,7 @@
       "tags": 240
     }
   },
-  "generated_utc": "2026-12-17T22:53:01Z",
+  "generated_utc": "2026-12-18T22:52:34Z",
   "merge": "tag-wise union of 7 IP sources, overlapping/adjacent CIDRs merged",
   "source_count": 7,
   "source_integrity": "asserted: merged address set == union of ALL sources, for every tag and IP version (no address dropped, no gap swallowed)",
@@ -352,9 +352,9 @@
     "tor",
     "twitter"
   ],
-  "v4_cidrs": 666901,
-  "v6_cidrs": 787522,
-  "cn_cidrs": 19965,
+  "v4_cidrs": 668390,
+  "v6_cidrs": 787684,
+  "cn_cidrs": 19966,
   "cn_overlap_with_service_tags": {
     "cloudflare": {
       "v4_addrs": 4065,
@@ -391,22 +391,22 @@
     "file": "geoip-with-ip2region.dat",
     "tags": 261,
     "rows": 1186502,
-    "cidrs": 1470541,
-    "extra_cn_cidrs": 8858,
+    "cidrs": 1471549,
+    "extra_cn_cidrs": 8857,
     "note": "显式可选的全 8 源并集；ip2region 的 CN 段明显宽于其它源，核心 geoip.dat 与极简版不含它"
   },
   "files": {
     "geoip.dat": {
-      "size": 23996793,
-      "sha256": "c2d7db080bd699f9c6ebcf83d120150f8d0e84e12f48d3cebdd902b88a696914"
+      "size": 24015245,
+      "sha256": "73f737b349c8e799af8b9cea1f5b370784576c2f46549f36fd5b10dc6c03217f"
     },
     "geoip-only-cn-private.dat": {
-      "size": 329034,
-      "sha256": "44bdcedca0fc525be63a3171e9f82bf5ccbeecbfb1438bb667a82d0e4332d765"
+      "size": 329044,
+      "sha256": "30b86f749b2531bc3e1d80703b6f3355667d4804b5f43a2d350915c40e8cb448"
     },
     "cn.txt": {
-      "size": 355613,
-      "sha256": "b6995186b58e370f2e5141d7f8ab5093d11ad3b3a6b1a025c07fccfa0ebf0aa9"
+      "size": 355630,
+      "sha256": "f863d205ae30075816e801dd882004248e5d2a6f30d32cc6430f1349b7df4179"
     }
   },
   "aggregation": {
@@ -466,12 +466,12 @@
     "rir_accuracy_ranking": [
       {
         "source": "server_country",
-        "consistency": 97.02,
+        "consistency": 97.06,
         "benchmark_aligned": false
       },
       {
         "source": "user_country",
-        "consistency": 97.0,
+        "consistency": 97.04,
         "benchmark_aligned": false
       },
       {
@@ -486,22 +486,22 @@
       },
       {
         "source": "dbip",
-        "consistency": 91.82,
+        "consistency": 91.89,
         "benchmark_aligned": false
       },
       {
         "source": "qqwry",
-        "consistency": 91.06,
+        "consistency": 91.04,
         "benchmark_aligned": false
       },
       {
         "source": "ip2region",
-        "consistency": 90.17,
+        "consistency": 90.18,
         "benchmark_aligned": false
       },
       {
         "source": "iptoasn",
-        "consistency": 95.55,
+        "consistency": 95.52,
         "benchmark_aligned": true
       }
     ],
@@ -514,9 +514,9 @@
       "delegated-lacnic-latest",
       "delegated-ripencc-latest"
     ],
-    "rir_snapshot": "2026-12-17T22:52:01Z",
-    "rir_fingerprint": "a51b6a30e5912d198883aad2b6bbddf9de52e00c7bf85e68112bbd780e77249d",
-    "extra_sources_fingerprint": "cbe980608d5385f4d196250cfb744bb781561eb34b05617bc19acc4a06aa7c0c",
+    "rir_snapshot": "2026-12-18T22:51:56Z",
+    "rir_fingerprint": "f9f27b29113cb65b7a1bee674aacb2f4da9b524c828afe2ae5631922a03143ee",
+    "extra_sources_fingerprint": "fee8be4d392e643c155fcda0769d595d71abe56b900b1c1545cee42d688b8388",
     "ip2region_fingerprint": "09d81d77e02f76433683094ff24e3c1f1f4683edc622da4a4cae32de519f165e",
     "ip2region": {
       "repo": "https://github.com/lionsoul2014/ip2region",
@@ -535,7 +535,7 @@
         "license": "PDDL 1.0",
         "update": "daily",
         "description": "RIR/BGP/geofeed 汇编，终端用户所在国",
-        "rows": 606478,
+        "rows": 606651,
         "files": [
           "user-country-ipv4.csv",
           "user-country-ipv6.csv"
@@ -545,7 +545,7 @@
         "license": "PDDL 1.0",
         "update": "daily",
         "description": "物理服务器/中继点所在国",
-        "rows": 573774,
+        "rows": 573949,
         "files": [
           "server-country-ipv4.csv",
           "server-country-ipv6.csv"
@@ -600,22 +600,22 @@
       "twitter"
     ],
     "resolved_tags": 261,
-    "resolved_v4_cidrs": 500501,
-    "resolved_v6_cidrs": 756835,
-    "review_rows": 859503,
-    "low_margin_rows": 330667,
+    "resolved_v4_cidrs": 500820,
+    "resolved_v6_cidrs": 757354,
+    "review_rows": 860065,
+    "low_margin_rows": 330141,
     "correction_rules": 0,
     "method_comparison": {
       "sample_size": 200000,
       "both_labelled": 172342,
-      "different_country": 5050,
+      "different_country": 5046,
       "different_pct_of_both": 2.93,
       "only_vote": 0,
       "only_priority": 0,
       "note": "不含 RIR，纯粹比较两种裁决法的输出差异"
     },
     "ip2region_cache_key": "78fd0b9866e764fc8800c17cd7ca54e9",
-    "sapics_fingerprint": "156f844ce7fba83e45b7322c9ae252e1e6a292cb23c8efc40f7cd708dfc6b751"
+    "sapics_fingerprint": "94d9e7fa6e0b11106c2b74289b809ea6aa78250c0036ddad49dda67e492de079"
   },
   "accuracy": {
     "sample_size": 200000,
@@ -627,99 +627,99 @@
     "sources": {
       "qqwry": {
         "sampled": 200000,
-        "comparable": 169908,
-        "agree": 154725,
-        "disagree": 15183,
-        "consistency": 91.06,
+        "comparable": 169805,
+        "agree": 154595,
+        "disagree": 15210,
+        "consistency": 91.04,
         "no_label": 29800,
-        "rir_unknown": 292
+        "rir_unknown": 395
       },
       "loyalsoldier": {
         "sampled": 200000,
-        "comparable": 168476,
-        "agree": 159591,
-        "disagree": 8885,
+        "comparable": 168684,
+        "agree": 159798,
+        "disagree": 8886,
         "consistency": 94.73,
         "no_label": 31315,
-        "rir_unknown": 209
+        "rir_unknown": 1
       },
       "user_country": {
         "sampled": 200000,
-        "comparable": 171439,
-        "agree": 166290,
-        "disagree": 5149,
-        "consistency": 97.0,
+        "comparable": 171646,
+        "agree": 166562,
+        "disagree": 5084,
+        "consistency": 97.04,
         "no_label": 28354,
-        "rir_unknown": 207
+        "rir_unknown": 0
       },
       "server_country": {
         "sampled": 200000,
-        "comparable": 171439,
-        "agree": 166324,
-        "disagree": 5115,
-        "consistency": 97.02,
+        "comparable": 171646,
+        "agree": 166596,
+        "disagree": 5050,
+        "consistency": 97.06,
         "no_label": 28354,
-        "rir_unknown": 207
+        "rir_unknown": 0
       },
       "geolite2": {
         "sampled": 200000,
-        "comparable": 171403,
-        "agree": 162487,
-        "disagree": 8916,
+        "comparable": 171611,
+        "agree": 162694,
+        "disagree": 8917,
         "consistency": 94.8,
         "no_label": 28388,
-        "rir_unknown": 209
+        "rir_unknown": 1
       },
       "dbip": {
         "sampled": 200000,
-        "comparable": 171585,
-        "agree": 157546,
-        "disagree": 14039,
-        "consistency": 91.82,
+        "comparable": 171647,
+        "agree": 157727,
+        "disagree": 13920,
+        "consistency": 91.89,
         "no_label": 27658,
-        "rir_unknown": 757
+        "rir_unknown": 695
       },
       "iptoasn": {
         "sampled": 200000,
-        "comparable": 145090,
-        "agree": 138638,
-        "disagree": 6452,
-        "consistency": 95.55,
+        "comparable": 145257,
+        "agree": 138749,
+        "disagree": 6508,
+        "consistency": 95.52,
         "no_label": 54726,
-        "rir_unknown": 184
+        "rir_unknown": 17
       },
       "ip2region": {
         "sampled": 200000,
-        "comparable": 171585,
-        "agree": 154725,
-        "disagree": 16860,
-        "consistency": 90.17,
+        "comparable": 171647,
+        "agree": 154784,
+        "disagree": 16863,
+        "consistency": 90.18,
         "no_label": 27658,
-        "rir_unknown": 757
+        "rir_unknown": 695
       },
       "resolved": {
         "sampled": 200000,
-        "comparable": 171585,
-        "agree": 161716,
-        "disagree": 9869,
-        "consistency": 94.25,
+        "comparable": 171647,
+        "agree": 161858,
+        "disagree": 9789,
+        "consistency": 94.3,
         "no_label": 27658,
-        "rir_unknown": 757
+        "rir_unknown": 695
       },
       "priority": {
         "sampled": 200000,
-        "comparable": 171585,
-        "agree": 165898,
-        "disagree": 5687,
-        "consistency": 96.69,
+        "comparable": 171647,
+        "agree": 166150,
+        "disagree": 5497,
+        "consistency": 96.8,
         "no_label": 27658,
-        "rir_unknown": 757
+        "rir_unknown": 695
       }
     },
     "method_comparison": {
       "sample_size": 200000,
       "both_labelled": 172342,
-      "different_country": 5050,
+      "different_country": 5046,
       "different_pct_of_both": 2.93,
       "only_vote": 0,
       "only_priority": 0,
