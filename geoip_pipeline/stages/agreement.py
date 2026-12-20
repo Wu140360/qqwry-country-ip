@@ -17,8 +17,14 @@ aggregate.decide_vote 的 labels 口径完全一致），用一条全局扫描�
     一致率(正确率) = 1 - conflict[src][resolved] / both[src][resolved]
     覆盖率          = both[src][resolved] / resolved 覆盖的地址总量
 
+四维两两矩阵：同一张 9×9 表的每个单元格放 2×2 四小格
+（国内·IPv4 / 国外·IPv4 / 国内·IPv6 / 国外·IPv6），
+每格给「冲突率 (冲突量)」。分段以**裁决版国家标签**划分：
+`cn` = 国内，其它国家标签 = 国外；裁决版未标注国家的地址段不进入四维
+矩阵（但仍计入全量 pairwise 与 vs_resolved）。
+
 单位：IPv4 为地址数；IPv6 为**等价 /64 数**（地址数 ÷ 2^64），避免 128 位
-整数在表格里不可读。
+整数在表格里不可读。冲突量展示时按"百万"缩放。
 
 ⚠️ 这里的"正确率"是**与投票裁决结果的一致率**，不是绝对地理准确率：
 裁决版本身就是由这些源投票产生的，权重高、家族独苗、参与制衡少的源天然
@@ -32,11 +38,11 @@ import os
 import sys
 
 from ..codec import parse_dat
-from ..interval import merge_ranges
 from ..sources import REGISTRY, load_all
 from .aggregate import build_events
 
 REFERENCE = 'geoip-resolved.dat'
+SCENES = ('cn', 'non-cn')          # 国内 / 国外（以裁决版国家标签划分）
 
 
 def _steps_by_src(sources, resolved, bits):
@@ -51,16 +57,32 @@ def _steps_by_src(sources, resolved, bits):
     return by_src
 
 
+def _accumulate(B, C, present, lab, L):
+    """把一段长度 L 的 both/conflict 累计进上三角矩阵。"""
+    for x in range(len(present)):
+        a = present[x]
+        Ba, Ca, la = B[a], C[a], lab[a]
+        for b in present[x + 1:]:
+            Ba[b] += L
+            if la != lab[b]:
+                Ca[b] += L
+
+
 def sweep(by_src, bits, ref_name='__resolved__'):
-    """返回 (names, both, conflict, totals, only_src, only_ref, ref_total)。"""
+    """返回 (names, B, C, B4, C4, totals, only_src, only_ref, ref_total)。
+
+    B4/C4: {scene: 上三角 both/conflict 矩阵}，scene 由裁决版标签决定。
+    """
     names = list(by_src)
     n = len(names)
     idx = {s: i for i, s in enumerate(names)}
     r = idx[ref_name]
     events = build_events(by_src, bits)
     unit = 1 if bits == 32 else (1 << 64)
-    B = [[0.0] * n for _ in range(n)]
-    C = [[0.0] * n for _ in range(n)]
+    zeros = lambda: [[0.0] * n for _ in range(n)]  # noqa: E731
+    B, C = zeros(), zeros()
+    B4 = {s: zeros() for s in SCENES}
+    C4 = {s: zeros() for s in SCENES}
     totals = [0.0] * n
     only_src = [0.0] * n            # 源有标签、裁决版无标签
     only_ref = [0.0] * n           # 裁决版有标签、源无标签
@@ -77,21 +99,19 @@ def sweep(by_src, bits, ref_name='__resolved__'):
             present = [k for k in range(n) if lab[k] is not None]
             for k in present:
                 totals[k] += L
+            scene = None
             if lab[r] is not None:
                 ref_total += L
+                scene = 'cn' if lab[r] == 'cn' else 'non-cn'
                 for k in range(n):
                     if k != r and lab[k] is None:
                         only_ref[k] += L
             else:
                 for k in present:
                     only_src[k] += L
-            for x in range(len(present)):
-                a = present[x]
-                Ba, Ca, la = B[a], C[a], lab[a]
-                for b in present[x + 1:]:
-                    Ba[b] += L
-                    if la != lab[b]:
-                        Ca[b] += L
+            _accumulate(B, C, present, lab, L)
+            if scene:
+                _accumulate(B4[scene], C4[scene], present, lab, L)
         # 同位置事件批量处理；只更新受影响的源，避免每批次遍历全部 active
         touched = set()
         while i < ne and events[i][0] == pos:
@@ -108,10 +128,14 @@ def sweep(by_src, bits, ref_name='__resolved__'):
             lab[j] = sorted(active[j])[0] if active[j] else None
         cur = pos
     # 对称补全
-    for a in range(n):
-        for b in range(a + 1, n):
-            B[b][a], C[b][a] = B[a][b], C[a][b]
-    return names, B, C, totals, only_src, only_ref, ref_total
+    def sym(B_, C_):
+        for a in range(n):
+            for b in range(a + 1, n):
+                B_[b][a], C_[b][a] = B_[a][b], C_[a][b]
+    sym(B, C)
+    for s in SCENES:
+        sym(B4[s], C4[s])
+    return names, B, C, B4, C4, totals, only_src, only_ref, ref_total
 
 
 def compute(sources, benchmark, resolved, *, verbose=True):
@@ -123,15 +147,20 @@ def compute(sources, benchmark, resolved, *, verbose=True):
                          .strftime('%Y-%m-%dT%H:%M:%SZ'),
         'reference': REFERENCE + '（血缘分组加权投票裁决版，国家 tag 互斥）',
         'units': {'32': 'IPv4 地址数', '128': '等价 /64 数（IPv6 地址数 ÷ 2^64）'},
+        'scenes': {'cn': '国内（裁决版标签 cn）',
+                   'non-cn': '国外（裁决版其它国家标签）'},
         'method': '全局扫描线；both=双方均有国家标签，conflict=both 且标签不同；'
-                  '同地址代表标签取 sorted(active)[0]，与裁决阶段口径一致',
+                  '同地址代表标签取 sorted(active)[0]，与裁决阶段口径一致；'
+                  '四维矩阵按裁决版国家标签分段，裁决版未标注段不计入',
         'disclaimer': '“正确率”是与投票裁决结果的一致率，非绝对地理准确率；'
                       '裁决由这些源投票产生，权重高/家族独苗的源天然更高（循环性）',
         'versions': {},
     }
+    sweeps = {}
     for bits in (32, 128):
         by_src = _steps_by_src(all_src, resolved, bits)
-        names, B, C, totals, only_src, only_ref, ref_total = sweep(by_src, bits)
+        sweeps[bits] = sweep(by_src, bits)
+        names, B, C, B4, C4, totals, only_src, only_ref, ref_total = sweeps[bits]
         r = names.index('__resolved__')
         db = [x for x in names if x != '__resolved__']
         pair = {}
@@ -172,6 +201,24 @@ def compute(sources, benchmark, resolved, *, verbose=True):
             print('[agreement] v%d: %d databases, ref coverage %s %s'
                   % (bits, len(db), format(round(ref_total), ','),
                      out['units'][str(bits)]), file=sys.stderr)
+
+    # 四维逐对数据：{pair: {'cn|32': {...}, 'non-cn|32': {...}, ...}}
+    db = out['versions']['32']['databases']
+    pw4 = {}
+    for i, a in enumerate(db):
+        for b in db[i + 1:]:
+            key = '%s|%s' % (a, b)
+            pw4[key] = {}
+            for bits in (32, 128):
+                names, _, _, B4, C4 = sweeps[bits][:5]
+                ia, ib = names.index(a), names.index(b)
+                for scene in SCENES:
+                    both, cf = B4[scene][ia][ib], C4[scene][ia][ib]
+                    pw4[key]['%s|%d' % (scene, bits)] = {
+                        'both': round(both), 'conflict': round(cf),
+                        'conflict_pct': round(100.0 * cf / both, 4) if both else None,
+                    }
+    out['pairwise4'] = pw4
     return out
 
 
@@ -225,6 +272,31 @@ def _short(names):
             'iptoasn': 'asn', 'qqwry': 'qq', 'dbip': 'dbip', 'rir': 'rir'}.get(names, names)
 
 
+def _cell(data, a, b):
+    """2×2 四小格：国内·v4 / 国外·v4 / 国内·v6 / 国外·v6。
+
+    每格 = 冲突率 (冲突量，百万地址 / 百万等价 /64)，用 ｜ 分列、<br> 分行。
+    """
+    d = (data['pairwise4'].get('%s|%s' % (a, b)) or
+         data['pairwise4'].get('%s|%s' % (b, a)) or {})
+    def one(scene, bits, label):
+        x = d.get('%s|%d' % (scene, bits), {})
+        p, c = x.get('conflict_pct'), x.get('conflict')
+        rate = '—' if p is None else '%.2f%%' % p
+        if c is None:
+            amount = '—'
+        elif c >= 1e12:
+            amount = '%.1fT' % (c / 1e12)
+        elif c >= 1e9:
+            amount = '%.1fG' % (c / 1e9)
+        else:
+            amount = '%.1fM' % (c / 1e6)
+        return '%s %s (%s)' % (label, rate, amount)
+    return ('%s ｜ %s<br>%s ｜ %s' %
+            (one('cn', 32, '国内v4'), one('non-cn', 32, '国外v4'),
+             one('cn', 128, '国内v6'), one('non-cn', 128, '国外v6')))
+
+
 def render_markdown(data):
     db = data['versions']['32']['databases']
     v4, v6 = data['versions']['32'], data['versions']['128']
@@ -252,52 +324,44 @@ def render_markdown(data):
             _pct(a['agreement_pct']), _num(a['conflict']),
             _pct(a['coverage_of_resolved_pct']), _pct(b['agreement_pct']), weight))
 
-    def matrix(title, values, fmt, note):
-        out = ['', title, '', note, '',
-               '| | ' + ' | '.join('`%s`' % _short(x) for x in db) + ' |',
-               '| --- | ' + ' | '.join('---:' for _ in db) + ' |']
-        for i, a in enumerate(db):
-            cells = []
-            for j in range(len(db)):
-                if i == j:
-                    cells.append('—')
-                else:
-                    x = values[i][j] if i < j else values[j][i]
-                    cells.append('—' if x is None else fmt(x))
-            out.append('| **`%s`** | %s |' % (_short(a), ' | '.join(cells)))
-        return out
+    lines += [
+        '', '## 2. 两两冲突矩阵（国内/国外 × IPv4/IPv6，四小格）', '',
+        '每个单元格是 **2×2 四小格**：左上 `国内v4`、右上 `国外v4`、'
+        '左下 `国内v6`、右下 `国外v6`；每格为 **冲突率 (冲突量)**。'
+        '冲突率 = 两源都有国家标签且标签不同的比例（conflict / both）；'
+        '冲突量：v4 = IPv4 地址数，v6 = 等价 /64 数，按 M/G/T 自适应缩放'
+        '（1M=10⁶、1G=10⁹、1T=10¹²）。', '',
+        '| | ' + ' | '.join('`%s`' % _short(x) for x in db) + ' |',
+        '| --- | ' + ' | '.join('---' for _ in db) + ' |',
+    ]
+    for a in db:
+        cells = ['—' if a == b else _cell(data, a, b) for b in db]
+        lines.append('| **`%s`** | %s |' % (_short(a), ' | '.join(cells)))
 
-    lines += matrix('## 2. 两两冲突矩阵：IPv4 冲突率（%）',
-                    v4['conflict_pct_matrix'], lambda x: '%.2f' % x,
-                    '单元 = 两源**都有国家标签**的地址中判定不一致的比例'
-                    '（conflict / both）。`—` 为无共同覆盖。')
-    lines += matrix('## 3. 两两冲突矩阵：IPv4 冲突量（百万地址）',
-                    v4['conflict_amount_matrix'], lambda x: '%.2f' % (x / 1e6),
-                    '单元 = 判定不一致的 IPv4 地址绝对数量 ÷ 10⁶。')
-    lines += matrix('## 4. 两两冲突矩阵：IPv6 冲突率（%，等价 /64）',
-                    v6['conflict_pct_matrix'], lambda x: '%.2f' % x,
-                    'IPv6 以**等价 /64 数**为单位（地址数 ÷ 2⁶⁴）；'
-                    '绝对量见 `agreement.json`。')
-
-    # Top 冲突对，方便一眼看到最不一致的组合
-    pairs = sorted(v4['pairwise'].items(),
-                   key=lambda kv: kv[1]['conflict'] or 0, reverse=True)[:8]
-    lines += ['', '## 5. IPv4 冲突量最大的 8 对', '',
-              '| 源 A | 源 B | 共同覆盖地址 | 冲突地址 | 冲突率 |',
-              '| --- | --- | ---: | ---: | ---: |']
-    for key, p in pairs:
-        a, b = key.split('|')
-        lines.append('| `%s` | `%s` | %s | %s | %s |' %
-                     (a, b, _num(p['both']), _num(p['conflict']),
-                      _pct(p['conflict_pct'])))
+    # 最近更新时间口径（主表有该列，必须给出口径）
+    bases = collections.OrderedDict()
+    for name in db:
+        basis = (meta.get(name) or {}).get('last_updated_basis')
+        if basis:
+            bases.setdefault(basis, []).append(name)
     lines += ['', '## 口径', '',
               '- **共同覆盖 / 冲突**：扫描线逐段取各源代表标签'
               '（同地址 `sorted(active)[0]`，与裁决阶段完全一致）；'
               '双方都有标签才计入分母，标签不同即为冲突。',
-              '- **单位**：IPv4 = 地址数；IPv6 = 等价 /64 数（地址数 ÷ 2⁶⁴）。',
+              '- **国内/国外分段**：以**裁决版** `geoip-resolved.dat` 的国家标签为准，'
+              '`cn` 为国内、其它国家为国外；裁决版未标注国家的地址段不进入四维矩阵，'
+              '但仍计入全量 pairwise 与第 1 节正确率。',
+              '- **单位**：IPv4 = 地址数；IPv6 = 等价 /64 数（地址数 ÷ 2⁶⁴）；'
+              '矩阵里的冲突量按 M/G/T（10⁶/10⁹/10¹²）自适应缩放显示。',
               '- **覆盖率** = 该源与裁决版共同标注的地址 ÷ 裁决版覆盖的地址总量。',
               '- **RIR 注册国口径**与"正确率"无关：后者以投票裁决版为参考，'
-              '前者只用于 `accuracy.json` 的审计对账。',
-              '- 完整逐对数据（含 IPv6 绝对量、source_only / resolved_only）'
-              '见 `agreement.json`。', '']
+              '前者只用于 `accuracy.json` 的审计对账。', '']
+    if bases:
+        lines += ['### 最近更新时间口径', '',
+                  '各源上游没有统一时间戳，按各自最可靠的信号取：', '']
+        for basis, names in bases.items():
+            lines.append('- `%s`：%s' % (basis, ', '.join('`%s`' % n for n in names)))
+        lines.append('')
+    lines += ['- 完整逐对数据（四维 both / 冲突量 / 冲突率、全量 pairwise、'
+              'source_only / resolved_only）见 `agreement.json`。', '']
     return '\n'.join(lines)

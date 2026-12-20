@@ -57,8 +57,7 @@ CI 用 `actions/cache` 按 git blob sha 缓存这 113 MB 原始数据，未更�
 | `accuracy.json` | RIR 权威基准抽样对账报告（各源一致率） | [raw](https://raw.githubusercontent.com/Wu140360/qqwry-country-ip/main/accuracy.json) |
 | `review-queue.csv.gz` | 待核对队列：任意两源国家判定不一致的网段 | [Release 固定链接](https://github.com/Wu140360/qqwry-country-ip/releases/latest/download/review-queue.csv.gz) |
 | `version.json` | 全部源的版本/指纹、优先级、CIDR 数、cn 与服务类别重叠统计、各文件 sha256；`source_matrix` 为结构化源元数据 | [raw](https://raw.githubusercontent.com/Wu140360/qqwry-country-ip/main/version.json) |
-| `sources-matrix.md` | 附录：源属性矩阵 + 各源最近更新时间 | [Release 固定链接](https://github.com/Wu140360/qqwry-country-ip/releases/latest/download/sources-matrix.md) |
-| `sources-agreement.md` / `agreement.json` | **数据库两两冲突量 + 相对加权投票裁决版的正确率**（发布页正文主体 / 结构化数据） | [Release 固定链接](https://github.com/Wu140360/qqwry-country-ip/releases/latest/download/agreement.json) |
+| `sources-agreement.md` / `agreement.json` | **数据库两两冲突矩阵（四小格）+ 相对加权投票裁决版的正确率**（发布页正文主体 / 结构化数据） | [Release 固定链接](https://github.com/Wu140360/qqwry-country-ip/releases/latest/download/agreement.json) |
 
 **加源会让产物变大，这是预期内的**。两源时代并集版 14.1 MB / 极简版 120 KB；核心 7 源并集为 **23.9 MB / 329 KB**（1,450,703 条 CIDR）；8 源全并集 24.4 MB，投票裁决版 21.6 MB。原因不是加脏数据，而是更多源把网段之间的碎片空隙补上、并纳入更多 IPv6 段：本地验证时，除 ip2region 外各源对 CN 的**独有** IPv4 地址只占自身 CN 段的 0.0%–2.2%，说明彼此高度一致，新增的主要是边界碎片和 IPv6 覆盖。极简版三百多 KB 对 mosdns 毫无压力。
 
@@ -193,11 +192,11 @@ plugins:
 每次更新后发布页正文会重建，主体是两张核心表：
 
 1. **每个数据库 vs 加权投票裁决版的正确率**：以 `geoip-resolved.dat` 为参考答案，逐源给出 `正确率 = 1 - 冲突 / 共同标注`、冲突地址数、覆盖率、投票权重，并把**最近更新时间**放在同一行。
-2. **数据库两两冲突矩阵**：9×9 矩阵给出 IPv4 冲突率（%）、IPv4 冲突绝对量（百万地址）、IPv6 冲突率（等价 /64 口径），另列冲突量最大的 8 对。
+2. **一张 9×9 两两冲突矩阵**：每个单元格是 **2×2 四小格** —— 左上 `国内v4`、右上 `国外v4`、左下 `国内v6`、右下 `国外v6`，每格给「冲突率 (冲突量)」。IPv4/IPv6 与国内/国外不再拆成多张表。冲突量：v4 = IPv4 地址数，v6 = 等价 /64 数，按 M/G/T 自适应缩放。
 
-`agreement.json` 保存完整逐对数据（含 IPv6 绝对量、`source_only` / `resolved_only`），`sources-agreement.md` 是正文表格的独立文件；源属性矩阵退到附录 `sources-matrix.md`。
+旧版"源属性矩阵" `sources-matrix.md` 已下线，其结构化信息由 `version.json` 的 `source_matrix` 与 `agreement.json` 的 `source_meta` 承载。`agreement.json` 保存完整逐对数据（四维 `pairwise4`、全量 `pairwise`、`source_only` / `resolved_only`），`sources-agreement.md` 是正文表格的独立文件。
 
-**口径与循环性警告**：`both` 是两源都有国家标签的地址，`conflict` 是其中标签不同的部分，由一条全局扫描线逐段统计（同地址代表标签取 `sorted(active)[0]`，与裁决阶段完全一致）。⚠️ "正确率"是**与投票裁决结果的一致率，不是绝对地理准确率**——裁决由这些源投票产生，权重高、家族独苗的源天然更接近共识；它衡量"该源与共识的偏离程度"，用于横向比较与发现异常源。RIR 一致率则是另一套注册国口径的审计指标，两者不要混用。
+**口径与循环性警告**：`both` 是两源都有国家标签的地址，`conflict` 是其中标签不同的部分，由一条全局扫描线逐段统计（同地址代表标签取 `sorted(active)[0]`，与裁决阶段完全一致）。国内/国外以**裁决版国家标签**分段：`cn` 为国内、其它国家为国外，裁决版未标注国家的段不进入四维矩阵（但仍计入全量 pairwise 与第 1 节正确率）。⚠️ "正确率"是**与投票裁决结果的一致率，不是绝对地理准确率**——裁决由这些源投票产生，权重高、家族独苗的源天然更接近共识；它衡量"该源与共识的偏离程度"，用于横向比较与发现异常源。RIR 一致率则是另一套注册国口径的审计指标，两者不要混用。
 
 各源上游没有统一的时间戳口径，所以按各自最可靠的信号取，并在矩阵下方逐条注明：
 

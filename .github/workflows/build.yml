@@ -105,9 +105,11 @@ jobs:
                  geoip-with-ip2region.dat.sha256 geoip-resolved.dat geoip-resolved.dat.sha256 \
                  geoip-resolved-priority.dat geoip-resolved-priority.dat.sha256 \
                  geoip-only-cn-private.dat cn.txt version.json accuracy.json \
-                 SHA256SUMS review-queue.csv.gz sources-matrix.md \
+                 SHA256SUMS review-queue.csv.gz \
                  sources-agreement.md agreement.json"
           if gh release view latest >/dev/null 2>&1; then
+            # 旧版源属性矩阵已下线，清掉历史资产
+            gh release delete-asset latest sources-matrix.md -y 2>/dev/null || true
             gh release upload latest $files --clobber
             gh release edit latest --notes-file release-notes.md
           else

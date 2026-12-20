@@ -236,14 +236,14 @@ def cmd_agreement(args):
 
 
 def cmd_release_notes(args):
-    notes, matrix = release_notes.run(
+    notes = release_notes.run(
         out=args.out,
         version=os.path.join(args.out, 'version.json'),
         accuracy=os.path.join(args.out, 'accuracy.json'),
         times_path=os.path.join(args.cache, UPSTREAM_TIMES))
-    _out('[release-notes] %s / %s' % (notes, matrix))
-    # 打印矩阵，方便 Actions 日志里直接看到
-    print(open(matrix, encoding='utf-8').read())
+    _out('[release-notes] %s' % notes)
+    # 打印正文，方便 Actions 日志里直接看到
+    print(open(notes, encoding='utf-8').read())
 
 
 def cmd_normalize(args):
