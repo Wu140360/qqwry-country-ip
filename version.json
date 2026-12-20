@@ -19,7 +19,7 @@
       "license": "PDDL 1.0",
       "update": "daily",
       "description": "RIR/BGP/geofeed 汇编，终端用户所在国",
-      "rows": 606933,
+      "rows": 608215,
       "tags": 250
     },
     "server_country": {
@@ -31,7 +31,7 @@
       "license": "PDDL 1.0",
       "update": "daily",
       "description": "物理服务器/中继点所在国",
-      "rows": 574231,
+      "rows": 575507,
       "tags": 250
     },
     "geolite2": {
@@ -43,7 +43,7 @@
       "license": "CC BY-SA 4.0 (MaxMind)",
       "update": "twice weekly",
       "description": "MaxMind GeoLite2 Country 官方转换",
-      "rows": 635820,
+      "rows": 643454,
       "tags": 250
     },
     "dbip": {
@@ -71,7 +71,7 @@
       "tags": 240
     }
   },
-  "generated_utc": "2026-12-19T22:16:29Z",
+  "generated_utc": "2026-12-20T08:36:06Z",
   "merge": "tag-wise union of 7 IP sources, overlapping/adjacent CIDRs merged",
   "source_count": 7,
   "source_integrity": "asserted: merged address set == union of ALL sources, for every tag and IP version (no address dropped, no gap swallowed)",
@@ -352,9 +352,9 @@
     "tor",
     "twitter"
   ],
-  "v4_cidrs": 668531,
-  "v6_cidrs": 787739,
-  "cn_cidrs": 19967,
+  "v4_cidrs": 668703,
+  "v6_cidrs": 788013,
+  "cn_cidrs": 19992,
   "cn_overlap_with_service_tags": {
     "cloudflare": {
       "v4_addrs": 4065,
@@ -367,8 +367,8 @@
       "v6_ranges": 3
     },
     "cn-without-bgp": {
-      "v4_addrs": 59006208,
-      "v4_ranges": 4177,
+      "v4_addrs": 58999552,
+      "v4_ranges": 4179,
       "v6_ranges": 2634
     },
     "fastly": {
@@ -391,22 +391,22 @@
     "file": "geoip-with-ip2region.dat",
     "tags": 261,
     "rows": 1186502,
-    "cidrs": 1471726,
-    "extra_cn_cidrs": 8856,
+    "cidrs": 1472212,
+    "extra_cn_cidrs": 8841,
     "note": "显式可选的全 8 源并集；ip2region 的 CN 段明显宽于其它源，核心 geoip.dat 与极简版不含它"
   },
   "files": {
     "geoip.dat": {
-      "size": 24017865,
-      "sha256": "e901e30f1d3779c671cd650e6a42e871dba04d422bc88a2c269ac4b59eb5ced6"
+      "size": 24025611,
+      "sha256": "6b4a5d6981092d77854a40e65173454a801d57c4b606e81987d4c4bc26a6a1c6"
     },
     "geoip-only-cn-private.dat": {
-      "size": 329054,
-      "sha256": "5f2ecf2d54c57632c5b5045fa0e3436c383cd4559ac60f8fee0a718ceb2ea9c5"
+      "size": 329352,
+      "sha256": "eec9cdebc1e166edb8bf2cad7ffb8655e3aa7f4e51dfd7cd6f0f0aec567ee49f"
     },
     "cn.txt": {
-      "size": 355647,
-      "sha256": "425bf9fe382f782fa5a975f99985c0e7ab159218616812f005fa1714cf36ed46"
+      "size": 356059,
+      "sha256": "e81ea8c326a701cb96147eb4cfc6c08b056ec613794bb08a348ad72320e39c3f"
     }
   },
   "aggregation": {
@@ -466,17 +466,17 @@
     "rir_accuracy_ranking": [
       {
         "source": "server_country",
-        "consistency": 97.01,
+        "consistency": 97.02,
         "benchmark_aligned": false
       },
       {
         "source": "user_country",
-        "consistency": 96.99,
+        "consistency": 97.0,
         "benchmark_aligned": false
       },
       {
         "source": "geolite2",
-        "consistency": 94.79,
+        "consistency": 94.8,
         "benchmark_aligned": false
       },
       {
@@ -514,9 +514,9 @@
       "delegated-lacnic-latest",
       "delegated-ripencc-latest"
     ],
-    "rir_snapshot": "2026-12-19T22:15:42Z",
-    "rir_fingerprint": "81070ff0da53c285f082cf972f36afd39737c5dd166e95e5e4308bb39573a997",
-    "extra_sources_fingerprint": "36bb6ca6d0a2b7a8fb23d232666f5e7e82d57ead1fa148981786912427a403d2",
+    "rir_snapshot": "2026-12-20T08:35:17Z",
+    "rir_fingerprint": "c1fa38161cadc5fb9fb69eb84e1efd7d32c9159912f866f43d44cee7895b3d22",
+    "extra_sources_fingerprint": "3111734b906c522fa089bf15d696caea914a61261802fcfc41541de428b0cd9e",
     "ip2region_fingerprint": "09d81d77e02f76433683094ff24e3c1f1f4683edc622da4a4cae32de519f165e",
     "ip2region": {
       "repo": "https://github.com/lionsoul2014/ip2region",
@@ -535,7 +535,7 @@
         "license": "PDDL 1.0",
         "update": "daily",
         "description": "RIR/BGP/geofeed 汇编，终端用户所在国",
-        "rows": 606933,
+        "rows": 608215,
         "files": [
           "user-country-ipv4.csv",
           "user-country-ipv6.csv"
@@ -545,7 +545,7 @@
         "license": "PDDL 1.0",
         "update": "daily",
         "description": "物理服务器/中继点所在国",
-        "rows": 574231,
+        "rows": 575507,
         "files": [
           "server-country-ipv4.csv",
           "server-country-ipv6.csv"
@@ -555,7 +555,7 @@
         "license": "CC BY-SA 4.0 (MaxMind)",
         "update": "twice weekly",
         "description": "MaxMind GeoLite2 Country 官方转换",
-        "rows": 635820,
+        "rows": 643454,
         "files": [
           "geolite2-country-ipv4.csv",
           "geolite2-country-ipv6.csv"
@@ -600,22 +600,22 @@
       "twitter"
     ],
     "resolved_tags": 261,
-    "resolved_v4_cidrs": 500928,
-    "resolved_v6_cidrs": 757397,
-    "review_rows": 860345,
-    "low_margin_rows": 330351,
+    "resolved_v4_cidrs": 503439,
+    "resolved_v6_cidrs": 764498,
+    "review_rows": 861462,
+    "low_margin_rows": 331615,
     "correction_rules": 0,
     "method_comparison": {
       "sample_size": 200000,
       "both_labelled": 172342,
-      "different_country": 5057,
-      "different_pct_of_both": 2.93,
+      "different_country": 5066,
+      "different_pct_of_both": 2.94,
       "only_vote": 0,
       "only_priority": 0,
       "note": "不含 RIR，纯粹比较两种裁决法的输出差异"
     },
     "ip2region_cache_key": "78fd0b9866e764fc8800c17cd7ca54e9",
-    "sapics_fingerprint": "8ae2662fef42cbbebf023a0636d570f160d5b909b411e0cfa756c4508e089945"
+    "sapics_fingerprint": "09e5c50a16886f92caf821ede85802c8a619f26c4a5667a7fe6a626577bff77d"
   },
   "accuracy": {
     "sample_size": 200000,
@@ -646,28 +646,28 @@
       "user_country": {
         "sampled": 200000,
         "comparable": 171440,
-        "agree": 166286,
-        "disagree": 5154,
-        "consistency": 96.99,
+        "agree": 166291,
+        "disagree": 5149,
+        "consistency": 97.0,
         "no_label": 28353,
         "rir_unknown": 207
       },
       "server_country": {
         "sampled": 200000,
         "comparable": 171440,
-        "agree": 166320,
-        "disagree": 5120,
-        "consistency": 97.01,
+        "agree": 166325,
+        "disagree": 5115,
+        "consistency": 97.02,
         "no_label": 28353,
         "rir_unknown": 207
       },
       "geolite2": {
         "sampled": 200000,
-        "comparable": 171404,
-        "agree": 162479,
-        "disagree": 8925,
-        "consistency": 94.79,
-        "no_label": 28388,
+        "comparable": 171408,
+        "agree": 162499,
+        "disagree": 8909,
+        "consistency": 94.8,
+        "no_label": 28384,
         "rir_unknown": 208
       },
       "dbip": {
@@ -700,8 +700,8 @@
       "resolved": {
         "sampled": 200000,
         "comparable": 171586,
-        "agree": 161702,
-        "disagree": 9884,
+        "agree": 161704,
+        "disagree": 9882,
         "consistency": 94.24,
         "no_label": 27658,
         "rir_unknown": 756
@@ -709,8 +709,8 @@
       "priority": {
         "sampled": 200000,
         "comparable": 171586,
-        "agree": 165890,
-        "disagree": 5696,
+        "agree": 165895,
+        "disagree": 5691,
         "consistency": 96.68,
         "no_label": 27658,
         "rir_unknown": 756
@@ -719,11 +719,185 @@
     "method_comparison": {
       "sample_size": 200000,
       "both_labelled": 172342,
-      "different_country": 5057,
-      "different_pct_of_both": 2.93,
+      "different_country": 5066,
+      "different_pct_of_both": 2.94,
       "only_vote": 0,
       "only_priority": 0,
       "note": "不含 RIR，纯粹比较两种裁决法的输出差异"
+    }
+  },
+  "source_matrix": {
+    "qqwry": {
+      "name": "qqwry",
+      "family": "cz88",
+      "role": "core",
+      "license": "原作者及纯真（CZ88.NET）",
+      "update": "weekly",
+      "description": "纯真数据库 IPIP.net 格式版，只取 country_code",
+      "lineage": "纯真 / CZ88 中文库",
+      "repo": "https://github.com/nmgliangwei/qqwry.ipdb",
+      "in_core_union": true,
+      "abstain": false,
+      "provider": "qqwry",
+      "rows": 3556933,
+      "tags": 229,
+      "files": [
+        "qqwry.ipdb"
+      ]
+    },
+    "loyalsoldier": {
+      "name": "loyalsoldier",
+      "family": "maxmind",
+      "role": "core",
+      "license": "CC BY-SA 4.0",
+      "update": "weekly (Thursday)",
+      "description": "MaxMind GeoLite2 国家段 + 中国大陆运营商 IP + 服务/CDN 类别",
+      "lineage": "MaxMind GeoLite2",
+      "repo": "https://github.com/Loyalsoldier/geoip",
+      "in_core_union": true,
+      "abstain": false,
+      "provider": "loyalsoldier",
+      "rows": 1075555,
+      "tags": 261,
+      "files": [
+        "ls-geoip.dat"
+      ]
+    },
+    "user_country": {
+      "name": "user_country",
+      "family": "sapics",
+      "role": "core",
+      "license": "PDDL 1.0",
+      "update": "daily",
+      "description": "RIR/BGP/geofeed 汇编，终端用户所在国",
+      "lineage": "sapics/ip-location-db 汇编",
+      "repo": "https://github.com/sapics/ip-location-db",
+      "in_core_union": true,
+      "abstain": false,
+      "provider": "sapics",
+      "rows": 608215,
+      "tags": 250,
+      "files": [
+        "user-country-ipv4.csv",
+        "user-country-ipv6.csv"
+      ]
+    },
+    "server_country": {
+      "name": "server_country",
+      "family": "sapics",
+      "role": "core",
+      "license": "PDDL 1.0",
+      "update": "daily",
+      "description": "物理服务器/中继点所在国",
+      "lineage": "sapics/ip-location-db 汇编",
+      "repo": "https://github.com/sapics/ip-location-db",
+      "in_core_union": true,
+      "abstain": false,
+      "provider": "sapics",
+      "rows": 575507,
+      "tags": 250,
+      "files": [
+        "server-country-ipv4.csv",
+        "server-country-ipv6.csv"
+      ]
+    },
+    "geolite2": {
+      "name": "geolite2",
+      "family": "maxmind",
+      "role": "core",
+      "license": "CC BY-SA 4.0 (MaxMind)",
+      "update": "twice weekly",
+      "description": "MaxMind GeoLite2 Country 官方转换",
+      "lineage": "sapics/ip-location-db 汇编",
+      "repo": "https://github.com/sapics/ip-location-db",
+      "in_core_union": true,
+      "abstain": false,
+      "provider": "sapics",
+      "rows": 643454,
+      "tags": 250,
+      "files": [
+        "geolite2-country-ipv4.csv",
+        "geolite2-country-ipv6.csv"
+      ]
+    },
+    "dbip": {
+      "name": "dbip",
+      "family": "dbip",
+      "role": "core",
+      "license": "CC BY 4.0 (DB-IP)",
+      "update": "monthly",
+      "description": "DB-IP IP-to-Country Lite 商业库精简版",
+      "lineage": "sapics/ip-location-db 汇编",
+      "repo": "https://github.com/sapics/ip-location-db",
+      "in_core_union": true,
+      "abstain": false,
+      "provider": "sapics",
+      "rows": 711225,
+      "tags": 250,
+      "files": [
+        "dbip-country-ipv4.csv",
+        "dbip-country-ipv6.csv"
+      ]
+    },
+    "iptoasn": {
+      "name": "iptoasn",
+      "family": "asn-registry",
+      "role": "core",
+      "license": "PDDL 1.0",
+      "update": "daily",
+      "description": "IPtoASN 的 ASN 注册国",
+      "lineage": "sapics/ip-location-db 汇编",
+      "repo": "https://github.com/sapics/ip-location-db",
+      "in_core_union": true,
+      "abstain": true,
+      "provider": "sapics",
+      "rows": 295611,
+      "tags": 240,
+      "files": [
+        "iptoasn-country-ipv4.csv",
+        "iptoasn-country-ipv6.csv"
+      ]
+    },
+    "ip2region": {
+      "name": "ip2region",
+      "family": "ip2region",
+      "role": "optional",
+      "license": "Apache-2.0 OR MIT",
+      "update": "irregular (repo actively maintained)",
+      "description": "社区数据 + [Data_Updates] Issues + GPS/WIFI 定位等自定义数据",
+      "lineage": "社区 + Issues + GPS/WIFI 设备定位",
+      "repo": "https://github.com/lionsoul2014/ip2region",
+      "in_core_union": false,
+      "abstain": false,
+      "provider": "ip2region",
+      "rows": 1186502,
+      "tags": 245,
+      "files": [
+        "ipv4_source.txt",
+        "ipv6_source.txt"
+      ]
+    },
+    "rir": {
+      "name": "rir",
+      "family": "registry",
+      "role": "benchmark",
+      "license": "各 RIR / NRO 条款",
+      "update": "daily",
+      "description": "五家 RIR delegated（allocated/assigned），注册国口径",
+      "lineage": "RIR 注册统计",
+      "repo": "https://www.nro.net/about/rirs/statistics/",
+      "in_core_union": false,
+      "abstain": true,
+      "provider": "rir",
+      "rows": 332594,
+      "tags": 238,
+      "files": [
+        "delegated-afrinic-latest",
+        "delegated-apnic-latest",
+        "delegated-arin-extended-latest",
+        "delegated-lacnic-latest",
+        "delegated-ripencc-latest"
+      ]
     }
   }
 }
