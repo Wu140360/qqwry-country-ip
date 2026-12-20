@@ -8,7 +8,8 @@
     python3 pipeline.py fetch-full --cache cache     # 变化时才拉：ipdb / dat / ip2region
     python3 pipeline.py build --cache cache --out .  # 解析 → 并集去重 → 投票裁决
     python3 pipeline.py verify --out .               # 产物自检
-    python3 pipeline.py release-notes --cache cache --out .  # Release 说明 + 源对比矩阵
+    python3 pipeline.py agreement --cache cache --out .      # 两两冲突量 + 相对裁决版正确率
+    python3 pipeline.py release-notes --cache cache --out .  # Release 说明
     python3 pipeline.py normalize --cache cache --out cache/normalized
 
 所有源模块在 geoip_pipeline/sources/，合并去重与裁决在 geoip_pipeline/stages/。
@@ -23,8 +24,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from geoip_pipeline import sources as S
 from geoip_pipeline.model import fingerprint
 from geoip_pipeline.sources import base
-from geoip_pipeline.stages import (aggregate, merge, release_notes,
-                                   verify as verify_stage)
+from geoip_pipeline.stages import (agreement as agreement_stage, aggregate,
+                                   merge, release_notes, verify as verify_stage)
 
 UPSTREAM_TIMES = 'upstream_times.json'
 
@@ -224,6 +225,16 @@ def cmd_verify(args):
     _out('[verify] all products OK')
 
 
+def cmd_agreement(args):
+    data, jp, mp = agreement_stage.run(
+        out=args.out, cache=args.cache,
+        resolved_path=os.path.join(args.out, 'geoip-resolved.dat'),
+        version=os.path.join(args.out, 'version.json'),
+        times_path=os.path.join(args.cache, UPSTREAM_TIMES))
+    _out('[agreement] %s / %s' % (jp, mp))
+    print(open(mp, encoding='utf-8').read())
+
+
 def cmd_release_notes(args):
     notes, matrix = release_notes.run(
         out=args.out,
@@ -276,6 +287,10 @@ def main():
     p = sub.add_parser('verify')
     p.add_argument('--out', default='.')
     p.set_defaults(func=cmd_verify)
+    p = sub.add_parser('agreement')
+    p.add_argument('--cache', default='cache')
+    p.add_argument('--out', default='.')
+    p.set_defaults(func=cmd_agreement)
     p = sub.add_parser('release-notes')
     p.add_argument('--cache', default='cache')
     p.add_argument('--out', default='.')

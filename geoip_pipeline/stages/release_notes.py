@@ -107,7 +107,7 @@ def build_matrix(ver, acc, times):
 
 
 def run(*, out, version='version.json', accuracy='accuracy.json', times=None,
-        times_path=None):
+        times_path=None, agreement_path=None):
     os.makedirs(out, exist_ok=True)
     ver = _load(version, {})
     acc = _load(accuracy, {})
@@ -136,8 +136,21 @@ def run(*, out, version='version.json', accuracy='accuracy.json', times=None,
         'mosdns 直接替换自带 geoip 用 `geoip-only-cn-private.dat`；'
         '按国家分流且在意唯一归属时用 `geoip-resolved.dat`。'
         '格式与下载链接保持向后兼容。', '',
-        matrix_md.replace('# 数据库源信息对比矩阵', '## 数据库源信息对比矩阵', 1)
-                 .replace('## 口径说明', '### 口径说明', 1),
+    ]
+    # 主体：两两冲突量 + 相对裁决版的正确率（agreement 阶段产物）
+    if agreement_path is None:
+        agreement_path = os.path.join(out, 'sources-agreement.md')
+    if os.path.exists(agreement_path):
+        amd = open(agreement_path, encoding='utf-8').read().strip()
+        # 去掉独立文件的一级标题，正文已有标题
+        amd = '\n'.join(l for l in amd.splitlines()
+                        if not l.startswith('# ') and
+                        not l.startswith('**本次构建**：')).strip()
+        brief += [amd, '']
+    brief += [
+        '## 附录：源属性矩阵', '',
+        matrix_md.replace('# 数据库源信息对比矩阵', '### 数据库源信息对比矩阵', 1)
+                 .replace('## 口径说明', '#### 口径说明', 1),
         '## 本次产物', '',
         '| 文件 | 说明 |', '| --- | --- |',
         '| `geoip-only-cn-private.dat` | 推荐：`cn` + `private`，核心 7 源并集 |',
@@ -146,7 +159,8 @@ def run(*, out, version='version.json', accuracy='accuracy.json', times=None,
         '| `geoip-resolved-priority.dat` | 字典序优先级版（可选，锚向注册国） |',
         '| `geoip-with-ip2region.dat` | 全 8 源并集（可选，慎用，`cn` 较宽） |',
         '| `cn.txt` / `accuracy.json` / `version.json` / `review-queue.csv.gz` | 文本 CN 段、对账、元数据、待核对队列 |',
-        '| `sources-matrix.md` | 本矩阵的独立文件 |', '',
+        '| `sources-matrix.md` | 附录属性矩阵的独立文件 |',
+        '| `sources-agreement.md` / `agreement.json` | 两两冲突矩阵、相对裁决版正确率 |', '',
         '## 版本指纹', '',
         '| 项 | 值 |', '| --- | --- |',
         '| qqwry build | `%s` |' % ver.get('sources', {}).get('qqwry.ipdb', {}).get('build', 'n/a'),

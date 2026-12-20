@@ -57,7 +57,8 @@ CI 用 `actions/cache` 按 git blob sha 缓存这 113 MB 原始数据，未更�
 | `accuracy.json` | RIR 权威基准抽样对账报告（各源一致率） | [raw](https://raw.githubusercontent.com/Wu140360/qqwry-country-ip/main/accuracy.json) |
 | `review-queue.csv.gz` | 待核对队列：任意两源国家判定不一致的网段 | [Release 固定链接](https://github.com/Wu140360/qqwry-country-ip/releases/latest/download/review-queue.csv.gz) |
 | `version.json` | 全部源的版本/指纹、优先级、CIDR 数、cn 与服务类别重叠统计、各文件 sha256；`source_matrix` 为结构化源元数据 | [raw](https://raw.githubusercontent.com/Wu140360/qqwry-country-ip/main/version.json) |
-| `sources-matrix.md` | **数据库源信息对比矩阵 + 各源最近更新时间**，同时是 Release 发布页说明的正文 | [Release 固定链接](https://github.com/Wu140360/qqwry-country-ip/releases/latest/download/sources-matrix.md) |
+| `sources-matrix.md` | 附录：源属性矩阵 + 各源最近更新时间 | [Release 固定链接](https://github.com/Wu140360/qqwry-country-ip/releases/latest/download/sources-matrix.md) |
+| `sources-agreement.md` / `agreement.json` | **数据库两两冲突量 + 相对加权投票裁决版的正确率**（发布页正文主体 / 结构化数据） | [Release 固定链接](https://github.com/Wu140360/qqwry-country-ip/releases/latest/download/agreement.json) |
 
 **加源会让产物变大，这是预期内的**。两源时代并集版 14.1 MB / 极简版 120 KB；核心 7 源并集为 **23.9 MB / 329 KB**（1,450,703 条 CIDR）；8 源全并集 24.4 MB，投票裁决版 21.6 MB。原因不是加脏数据，而是更多源把网段之间的碎片空隙补上、并纳入更多 IPv6 段：本地验证时，除 ip2region 外各源对 CN 的**独有** IPv4 地址只占自身 CN 段的 0.0%–2.2%，说明彼此高度一致，新增的主要是边界碎片和 IPv6 覆盖。极简版三百多 KB 对 mosdns 毫无压力。
 
@@ -184,12 +185,19 @@ plugins:
 
 ## 自动更新
 
-- `.github/workflows/build.yml` 每天 UTC 19:23 跑 `pipeline.py` 的 8 步洗库链：先拉每日必拉的基准源，再用轻量探针检查全部上游（纯真 4 KiB Range 读 `build`、Loyalsoldier 76 字节 sha256sum、ip2region git blob sha、RIR 与 sapics 本地合并指纹），同时采集**每个源的最近更新时间**。全部没变就空跑。
-- 任一变化即补拉全量 → 各源适配器拆包为统一格式 → `stages/merge.py` 并集去重（含全源并集等价断言）→ `stages/aggregate.py` 血缘加权投票 + RIR 审计对账 + 修正表 + 待核对队列 + 方法对比 → `stages/verify.py` 校验 protobuf / 互斥性 / sha256 → `stages/release_notes.py` 生成对比矩阵与说明 → 提交小文件 → 用 `gh release edit --notes-file` **刷新 `latest` Release 发布页说明**。sapics 资产下载失败时自动退回其 git tag 镜像，并跳过缺失源而不是让构建挂掉。
+- `.github/workflows/build.yml` 每天 UTC 19:23 跑 `pipeline.py` 的 9 步洗库链：先拉每日必拉的基准源，再用轻量探针检查全部上游（纯真 4 KiB Range 读 `build`、Loyalsoldier 76 字节 sha256sum、ip2region git blob sha、RIR 与 sapics 本地合并指纹），同时采集**每个源的最近更新时间**。全部没变就空跑。
+- 任一变化即补拉全量 → 各源适配器拆包为统一格式 → `stages/merge.py` 并集去重（含全源并集等价断言）→ `stages/aggregate.py` 血缘加权投票 + RIR 审计对账 + 修正表 + 待核对队列 + 方法对比 → `stages/verify.py` 校验 protobuf / 互斥性 / sha256 → `stages/agreement.py` 计算**两两冲突量 + 相对裁决版正确率** → `stages/release_notes.py` 重建说明 → 提交小文件 → 用 `gh release edit --notes-file` **刷新 `latest` Release 发布页说明**。sapics 资产下载失败时自动退回其 git tag 镜像，并跳过缺失源而不是让构建挂掉。
 
-### Release 发布页的对比矩阵
+### Release 发布页：两两冲突量 + 正确率
 
-每次更新后发布页正文会重建，给出**每个数据库的信息对比矩阵**：血缘家族 / 角色、上游更新频率、**最近更新时间 (UTC)**、行数、标签数、RIR 一致率、投票权重、是否进核心并集、许可；并附本次构建时间、产物清单与版本指纹。同一份矩阵也作为 `sources-matrix.md` 资产上传。
+每次更新后发布页正文会重建，主体是两张核心表：
+
+1. **每个数据库 vs 加权投票裁决版的正确率**：以 `geoip-resolved.dat` 为参考答案，逐源给出 `正确率 = 1 - 冲突 / 共同标注`、冲突地址数、覆盖率、投票权重，并把**最近更新时间**放在同一行。
+2. **数据库两两冲突矩阵**：9×9 矩阵给出 IPv4 冲突率（%）、IPv4 冲突绝对量（百万地址）、IPv6 冲突率（等价 /64 口径），另列冲突量最大的 8 对。
+
+`agreement.json` 保存完整逐对数据（含 IPv6 绝对量、`source_only` / `resolved_only`），`sources-agreement.md` 是正文表格的独立文件；源属性矩阵退到附录 `sources-matrix.md`。
+
+**口径与循环性警告**：`both` 是两源都有国家标签的地址，`conflict` 是其中标签不同的部分，由一条全局扫描线逐段统计（同地址代表标签取 `sorted(active)[0]`，与裁决阶段完全一致）。⚠️ "正确率"是**与投票裁决结果的一致率，不是绝对地理准确率**——裁决由这些源投票产生，权重高、家族独苗的源天然更接近共识；它衡量"该源与共识的偏离程度"，用于横向比较与发现异常源。RIR 一致率则是另一套注册国口径的审计指标，两者不要混用。
 
 各源上游没有统一的时间戳口径，所以按各自最可靠的信号取，并在矩阵下方逐条注明：
 
@@ -229,7 +237,8 @@ qqwry-country-ip/
 │       ├── merge.py                # 并集 + 去重 + version.json 基础元数据
 │       ├── aggregate.py            # 血缘加权投票 + 对账 + 待核对队列
 │       ├── verify.py               # protobuf / 互斥性 / cn.txt 自检
-│       └── release_notes.py        # Release 说明 + 源对比矩阵 / 最近更新时间
+│       ├── agreement.py            # 两两冲突量 + 相对裁决版正确率（扫描线）
+│       └── release_notes.py        # Release 说明（冲突矩阵 + 正确率 + 更新时间）
 ├── .github/workflows/build.yml     # 只调 pipeline.py，不散落 curl
 └── 产物（dat / txt / json / sha256）
 ```
@@ -273,7 +282,8 @@ python3 pipeline.py check --cache cache          # 轻量探针 + 指纹
 python3 pipeline.py fetch-full --cache cache     # 变化时才拉 ipdb / dat / ip2region
 python3 pipeline.py build --cache cache --out .  # 拆包 → 并集去重 → 投票裁决
 python3 pipeline.py verify --out .
-python3 pipeline.py release-notes --cache cache --out .  # Release 说明 + 源对比矩阵
+python3 pipeline.py agreement --cache cache --out .      # 两两冲突量 + 相对裁决版正确率
+python3 pipeline.py release-notes --cache cache --out .  # Release 说明
 
 # 可选：把每个源导出成统一格式 TSV.GZ，供审计或二次使用
 python3 pipeline.py normalize --cache cache --out cache/normalized
