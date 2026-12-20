@@ -17,9 +17,9 @@ aggregate.decide_vote 的 labels 口径完全一致），用一条全局扫描�
     一致率(正确率) = 1 - conflict[src][resolved] / both[src][resolved]
     覆盖率          = both[src][resolved] / resolved 覆盖的地址总量
 
-四维两两矩阵：一张 9×9 的 HTML `<table>`，每个数据格内嵌真正的
-2×2 `<table>`（国内·IPv4 / 国外·IPv4 / 国内·IPv6 / 国外·IPv6），
-每格只给数字「冲突率 (冲突量)」；四格维度写在左上角表头的内嵌表格里。
+四维两两表：扁平单表，一行 = 一对数据库，四个维度
+（国内·IPv4 / 国外·IPv4 / 国内·IPv6 / 国外·IPv6）各占一列，
+每格只给数字「冲突率 (冲突量)」，无任何表格嵌套。
 分段以**裁决版国家标签**划分：
 `cn` = 国内，其它国家标签 = 国外；裁决版未标注国家的地址段不进入四维
 矩阵（但仍计入全量 pairwise 与 vs_resolved）。
@@ -273,41 +273,27 @@ def _short(names):
             'iptoasn': 'asn', 'qqwry': 'qq', 'dbip': 'dbip', 'rir': 'rir'}.get(names, names)
 
 
-GRID_HTML = ('<table><tr><td>%s</td><td>%s</td></tr>'
-             '<tr><td>%s</td><td>%s</td></tr></table>')
+def _pair_cell(d, scene, bits):
+    """一格 = 冲突率 (冲突量)，纯数字；维度由列头给出。"""
+    x = d.get('%s|%d' % (scene, bits), {})
+    p, c = x.get('conflict_pct'), x.get('conflict')
+    rate = '—' if p is None else '%.2f%%' % p
+    if c is None:
+        amount = '—'
+    elif c >= 1e12:
+        amount = '%.1fT' % (c / 1e12)
+    elif c >= 1e9:
+        amount = '%.1fG' % (c / 1e9)
+    else:
+        amount = '%.1fM' % (c / 1e6)
+    return '%s (%s)' % (rate, amount)
 
 
-def _grid_html(values):
-    """真正的 2×2 HTML 表格（GitHub 渲染自带边框与内边距）。"""
-    return GRID_HTML % tuple(values)
-
-
-# 左上角表头本身也是一个 2×2 真表格，写明四个位置的维度
-CORNER_TABLE = _grid_html(('国内v4', '国外v4', '国内v6', '国外v6'))
-
-
-def _grid(data, a, b):
-    """单元格内嵌真表格：格内只放数字「冲突率 (冲突量)」。
-
-    四格位置（国内/国外 × v4/v6）统一写在矩阵左上角表头的内嵌表格里。
-    """
+def _pair_row(data, a, b):
     d = (data['pairwise4'].get('%s|%s' % (a, b)) or
          data['pairwise4'].get('%s|%s' % (b, a)) or {})
-    def one(scene, bits):
-        x = d.get('%s|%d' % (scene, bits), {})
-        p, c = x.get('conflict_pct'), x.get('conflict')
-        rate = '—' if p is None else '%.2f%%' % p
-        if c is None:
-            amount = '—'
-        elif c >= 1e12:
-            amount = '%.1fT' % (c / 1e12)
-        elif c >= 1e9:
-            amount = '%.1fG' % (c / 1e9)
-        else:
-            amount = '%.1fM' % (c / 1e6)
-        return '%s (%s)' % (rate, amount)
-    return _grid_html((one('cn', 32), one('non-cn', 32),
-                       one('cn', 128), one('non-cn', 128)))
+    return [_pair_cell(d, s, bits) for s, bits in
+            (('cn', 32), ('non-cn', 32), ('cn', 128), ('non-cn', 128))]
 
 
 def render_markdown(data):
@@ -338,25 +324,21 @@ def render_markdown(data):
             _pct(a['coverage_of_resolved_pct']), _pct(b['agreement_pct']), weight))
 
     lines += [
-        '', '## 2. 两两冲突矩阵（国内/国外 × IPv4/IPv6，嵌套真表格）', '',
-        '整张矩阵是 **HTML `<table>`**：行/列头是 `<th>`，每个数据格内嵌一个'
-        '**真正的 2×2 `<table>` 田字格**，格内只显示数字「冲突率 (冲突量)」；'
-        '四个位置的含义（国内/国外 × v4/v6）写在**左上角表头的内嵌表格**里。'
+        '', '## 2. 数据库两两冲突表（国内/国外 × IPv4/IPv6）', '',
+        '**扁平单表**：一行 = 一对数据库，四个维度各占一列，'
+        '列头写明 `国内/国外 × v4/v6`，左上角为源对列名；'
+        '格内只显示数字「冲突率 (冲突量)」，没有任何表格嵌套。'
         '冲突率 = 两源都有国家标签且标签不同的比例（conflict / both）；'
         '冲突量：v4 = IPv4 地址数，v6 = 等价 /64 数，'
         '按 M/G/T 自适应缩放（1M=10⁶、1G=10⁹、1T=10¹²）。', '',
-        '<table>',
-        '<thead>',
-        '<tr><th>' + CORNER_TABLE + '</th>' +
-        ''.join('<th><code>%s</code></th>' % _short(x) for x in db) + '</tr>',
-        '</thead>',
-        '<tbody>',
+        '| 源 A | 源 B | 国内v4 | 国外v4 | 国内v6 | 国外v6 |',
+        '| --- | --- | ---: | ---: | ---: | ---: |',
     ]
-    for a in db:
-        cells = ''.join('<td>%s</td>' % ('—' if a == b else _grid(data, a, b))
-                        for b in db)
-        lines.append('<tr><th><code>%s</code></th>%s</tr>' % (_short(a), cells))
-    lines += ['</tbody>', '</table>', '']
+    for i, a in enumerate(db):
+        for b in db[i + 1:]:
+            lines.append('| `%s` | `%s` | %s |' %
+                         (a, b, ' | '.join(_pair_row(data, a, b))))
+    lines.append('')
 
     # 最近更新时间口径（主表有该列，必须给出口径）
     bases = collections.OrderedDict()
@@ -369,10 +351,10 @@ def render_markdown(data):
               '（同地址 `sorted(active)[0]`，与裁决阶段完全一致）；'
               '双方都有标签才计入分母，标签不同即为冲突。',
               '- **国内/国外分段**：以**裁决版** `geoip-resolved.dat` 的国家标签为准，'
-              '`cn` 为国内、其它国家为国外；裁决版未标注国家的地址段不进入四维矩阵，'
+              '`cn` 为国内、其它国家为国外；裁决版未标注国家的地址段不进入四维表，'
               '但仍计入全量 pairwise 与第 1 节正确率。',
               '- **单位**：IPv4 = 地址数；IPv6 = 等价 /64 数（地址数 ÷ 2⁶⁴）；'
-              '矩阵里的冲突量按 M/G/T（10⁶/10⁹/10¹²）自适应缩放显示。',
+              '冲突量按 M/G/T（10⁶/10⁹/10¹²）自适应缩放显示。',
               '- **覆盖率** = 该源与裁决版共同标注的地址 ÷ 裁决版覆盖的地址总量。',
               '- **RIR 注册国口径**与"正确率"无关：后者以投票裁决版为参考，'
               '前者只用于 `accuracy.json` 的审计对账。', '']
