@@ -10,7 +10,7 @@ import ipaddress
 import os
 import sys
 
-from ..fetch import download, git_blob_shas
+from ..fetch import download, git_blob_shas, github_api
 from ..model import Dataset, SourceSpec
 
 SPEC = SourceSpec(
@@ -44,6 +44,19 @@ def fetch(cache_dir, probe=None):
         out.append(download([BASE + '/' + f, MIRROR + '/' + f],
                             os.path.join(cache_dir, f), timeout=900))
     return out
+
+
+def last_updated(cache_dir, probes=None, token=None):
+    """两份原始数据文件的末次提交时间（取较新者）。"""
+    try:
+        dates = []
+        for f in FILES:
+            c = github_api('repos/%s/commits?path=data/%s&per_page=1'
+                           % (REPO, f), token)
+            dates.append(c[0]['commit']['committer']['date'])
+        return {'iso': max(dates), 'basis': '原始数据末次提交'}
+    except Exception:                              # noqa: BLE001
+        return None
 
 
 def parse_file(path, bits, valid_cc=None):

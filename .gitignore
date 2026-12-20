@@ -16,6 +16,11 @@ qqwry.ipdb
 ls-geoip.dat
 ls.sha256sum
 
+# Release 说明与矩阵：CI 生成并发布，不进 git
+release-notes.md
+sources-matrix.md
+upstream_times.json
+
 # 大体积产物：走 Release，不进 git
 geoip.dat
 geoip-with-ip2region.dat

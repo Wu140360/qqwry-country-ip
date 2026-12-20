@@ -89,6 +89,30 @@ def parse_file(path):
             yield cc, bits, start, end
 
 
+def last_updated(cache_dir, probes=None, token=None):
+    """delegated 记录里 status date 的最大值（YYYYMMDD → 日期）。
+
+    这是注册统计记录自身的日期，不是文件下载时间；五家 RIR 各自更新节奏不同，
+    取最大值代表基准整体的最新覆盖。
+    """
+    import re
+    dates = []
+    names = sorted(f for f in os.listdir(cache_dir)
+                   if f.startswith('delegated-') and not f.endswith(('.md5', '.txt')))
+    for name in names:
+        for line in open(os.path.join(cache_dir, name),
+                         encoding='utf-8', errors='replace'):
+            p = line.rstrip('\n').split('|')
+            if len(p) >= 7 and p[2] in ('ipv4', 'ipv6') and p[6] in VALID \
+                    and re.fullmatch(r'\d{8}', p[5] or ''):
+                dates.append(p[5])
+    if not dates:
+        return None
+    d = max(dates)
+    return {'iso': '%s-%s-%s' % (d[:4], d[4:6], d[6:8]),
+            'basis': 'delegated 记录 status date 最大值'}
+
+
 def parse(cache_dir, valid_cc=None, verbose=True):
     out = Dataset(name=SPEC.name, family=SPEC.family, files=[])
     skipped = collections.Counter()

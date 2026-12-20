@@ -56,7 +56,8 @@ CI 用 `actions/cache` 按 git blob sha 缓存这 113 MB 原始数据，未更�
 | `cn.txt` | 并集版的 CN CIDR 纯文本，给 `ip_set` 或其它工具 | [raw](https://raw.githubusercontent.com/Wu140360/qqwry-country-ip/main/cn.txt) |
 | `accuracy.json` | RIR 权威基准抽样对账报告（各源一致率） | [raw](https://raw.githubusercontent.com/Wu140360/qqwry-country-ip/main/accuracy.json) |
 | `review-queue.csv.gz` | 待核对队列：任意两源国家判定不一致的网段 | [Release 固定链接](https://github.com/Wu140360/qqwry-country-ip/releases/latest/download/review-queue.csv.gz) |
-| `version.json` | 全部源的版本/指纹、优先级、CIDR 数、cn 与服务类别重叠统计、各文件 sha256 | [raw](https://raw.githubusercontent.com/Wu140360/qqwry-country-ip/main/version.json) |
+| `version.json` | 全部源的版本/指纹、优先级、CIDR 数、cn 与服务类别重叠统计、各文件 sha256；`source_matrix` 为结构化源元数据 | [raw](https://raw.githubusercontent.com/Wu140360/qqwry-country-ip/main/version.json) |
+| `sources-matrix.md` | **数据库源信息对比矩阵 + 各源最近更新时间**，同时是 Release 发布页说明的正文 | [Release 固定链接](https://github.com/Wu140360/qqwry-country-ip/releases/latest/download/sources-matrix.md) |
 
 **加源会让产物变大，这是预期内的**。两源时代并集版 14.1 MB / 极简版 120 KB；核心 7 源并集为 **23.9 MB / 329 KB**（1,450,703 条 CIDR）；8 源全并集 24.4 MB，投票裁决版 21.6 MB。原因不是加脏数据，而是更多源把网段之间的碎片空隙补上、并纳入更多 IPv6 段：本地验证时，除 ip2region 外各源对 CN 的**独有** IPv4 地址只占自身 CN 段的 0.0%–2.2%，说明彼此高度一致，新增的主要是边界碎片和 IPv6 覆盖。极简版三百多 KB 对 mosdns 毫无压力。
 
@@ -183,8 +184,24 @@ plugins:
 
 ## 自动更新
 
-- `.github/workflows/build.yml` 每天 UTC 19:23 跑 `pipeline.py` 的 7 步洗库链：先拉每日必拉的基准源，再用轻量探针检查全部上游（纯真 4 KiB Range 读 `build`、Loyalsoldier 76 字节 sha256sum、ip2region git blob sha、RIR 与 sapics 本地合并指纹）。全部没变就空跑。
-- 任一变化即补拉全量 → 各源适配器拆包为统一格式 → `stages/merge.py` 并集去重（含全源并集等价断言）→ `stages/aggregate.py` 血缘加权投票 + RIR 审计对账 + 修正表 + 待核对队列 + 方法对比 → `stages/verify.py` 校验 protobuf / 互斥性 / sha256 → 提交小文件 → 刷新 `latest` Release。sapics 资产下载失败时自动退回其 git tag 镜像，并跳过缺失源而不是让构建挂掉。
+- `.github/workflows/build.yml` 每天 UTC 19:23 跑 `pipeline.py` 的 8 步洗库链：先拉每日必拉的基准源，再用轻量探针检查全部上游（纯真 4 KiB Range 读 `build`、Loyalsoldier 76 字节 sha256sum、ip2region git blob sha、RIR 与 sapics 本地合并指纹），同时采集**每个源的最近更新时间**。全部没变就空跑。
+- 任一变化即补拉全量 → 各源适配器拆包为统一格式 → `stages/merge.py` 并集去重（含全源并集等价断言）→ `stages/aggregate.py` 血缘加权投票 + RIR 审计对账 + 修正表 + 待核对队列 + 方法对比 → `stages/verify.py` 校验 protobuf / 互斥性 / sha256 → `stages/release_notes.py` 生成对比矩阵与说明 → 提交小文件 → 用 `gh release edit --notes-file` **刷新 `latest` Release 发布页说明**。sapics 资产下载失败时自动退回其 git tag 镜像，并跳过缺失源而不是让构建挂掉。
+
+### Release 发布页的对比矩阵
+
+每次更新后发布页正文会重建，给出**每个数据库的信息对比矩阵**：血缘家族 / 角色、上游更新频率、**最近更新时间 (UTC)**、行数、标签数、RIR 一致率、投票权重、是否进核心并集、许可；并附本次构建时间、产物清单与版本指纹。同一份矩阵也作为 `sources-matrix.md` 资产上传。
+
+各源上游没有统一的时间戳口径，所以按各自最可靠的信号取，并在矩阵下方逐条注明：
+
+| 源 | 最近更新时间来源 |
+| --- | --- |
+| `qqwry` | ipdb 元数据 `build` 时间戳 |
+| `loyalsoldier` | `release` 分支 `geoip.dat` 末次提交 |
+| 5 个 sapics 库 | 滚动 `latest` Release 里对应 CSV 资产的 `updated_at`（`published_at` 停在首次发布，不代表数据新旧） |
+| `ip2region` | 两份原始数据文件的末次提交 |
+| `rir` | 当日拉取的 delegated 记录里 `status date` 最大值 |
+
+取不到时显示 `n/a`，不影响构建。注意 RIR 一致率是注册国口径的**审计指标**，不是物理位置准确率，也不用于生成权重。
 - 也可以到 Actions 页手动 `Run workflow`，勾选 `force` 无视时间戳强制重建。
 - 构建与推送使用 Actions 自带的 `GITHUB_TOKEN`，仓库里**不需要、也不应存放任何个人访问令牌**。
 
@@ -211,7 +228,8 @@ qqwry-country-ip/
 │   └── stages/                     # ← 与源格式完全解耦
 │       ├── merge.py                # 并集 + 去重 + version.json 基础元数据
 │       ├── aggregate.py            # 血缘加权投票 + 对账 + 待核对队列
-│       └── verify.py               # protobuf / 互斥性 / cn.txt 自检
+│       ├── verify.py               # protobuf / 互斥性 / cn.txt 自检
+│       └── release_notes.py        # Release 说明 + 源对比矩阵 / 最近更新时间
 ├── .github/workflows/build.yml     # 只调 pipeline.py，不散落 curl
 └── 产物（dat / txt / json / sha256）
 ```
@@ -228,10 +246,11 @@ cache/
 ├── ip2region/      # 113 MB 原始数据，按 git blob sha 单独缓存
 ├── rir/            # 5 份 delegated
 ├── normalized/     # 可选：统一格式 TSV.GZ 导出
-└── probes.json     # 轻量探针结果，check 与 build 共用
+├── probes.json          # 轻量探针结果，check 与 build 共用
+└── upstream_times.json  # 各源最近更新时间 + 口径，供 Release 矩阵使用
 ```
 
-**新增一个源**：在 `geoip_pipeline/sources/` 加一个模块，实现 `probe()` / `fetch()` / `parse()` 并在 `REGISTRY` 注册一条 `SourceSpec`（血缘家族、许可、更新频率、`role`、是否进核心并集、是否弃权）。合并、去重、裁决与工作流都不用改。
+**新增一个源**：在 `geoip_pipeline/sources/` 加一个模块，实现 `probe()` / `fetch()` / `parse()` / `last_updated()` 并在 `REGISTRY` 注册一条 `SourceSpec`（血缘家族、许可、更新频率、`role`、是否进核心并集、是否弃权）。合并、去重、裁决、对比矩阵与工作流都不用改。
 
 ## 校验
 
@@ -254,6 +273,7 @@ python3 pipeline.py check --cache cache          # 轻量探针 + 指纹
 python3 pipeline.py fetch-full --cache cache     # 变化时才拉 ipdb / dat / ip2region
 python3 pipeline.py build --cache cache --out .  # 拆包 → 并集去重 → 投票裁决
 python3 pipeline.py verify --out .
+python3 pipeline.py release-notes --cache cache --out .  # Release 说明 + 源对比矩阵
 
 # 可选：把每个源导出成统一格式 TSV.GZ，供审计或二次使用
 python3 pipeline.py normalize --cache cache --out cache/normalized

@@ -30,11 +30,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # ---- 洗库链 1/7：每日必拉的基准源（RIR delegated + 5 个 sapics CSV）
+      # ---- 洗库链 1/8：每日必拉的基准源（RIR delegated + 5 个 sapics CSV）
       - name: Fetch baseline sources
         run: python3 pipeline.py fetch-basics --cache cache
 
-      # ---- 洗库链 2/7：全部上游轻量探针 + 本地指纹 → 是否需要重建
+      # ---- 洗库链 2/8：全部上游轻量探针 + 本地指纹 → 是否需要重建
       - name: Check upstreams (probes + fingerprints)
         id: check
         env:
@@ -50,12 +50,12 @@ jobs:
           path: cache/ip2region
           key: ip2region-${{ steps.check.outputs.ip2key }}
 
-      # ---- 洗库链 3/7：仅当上游变化时才拉全量（ipdb / dat / ip2region）
+      # ---- 洗库链 3/8：仅当上游变化时才拉全量（ipdb / dat / ip2region）
       - name: Fetch full sources
         if: steps.check.outputs.changed == 'true'
         run: python3 pipeline.py fetch-full --cache cache
 
-      # ---- 洗库链 4/7：解析为统一格式 → 并集去重 → 血缘加权投票
+      # ---- 洗库链 4/8：解析为统一格式 → 并集去重 → 血缘加权投票
       - name: Build (normalize, union/dedup, vote)
         if: steps.check.outputs.changed == 'true'
         run: |
@@ -63,11 +63,17 @@ jobs:
             --rir-date "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           gzip -k -f review-queue.csv
 
-      # ---- 洗库链 5/7：产物自检（protobuf / 互斥性 / 校验和）
+      # ---- 洗库链 5/8：产物自检（protobuf / 互斥性 / 校验和）
       - name: Verify products
         if: steps.check.outputs.changed == 'true'
         run: python3 pipeline.py verify --out .
 
+      # ---- 洗库链 6/8：生成 Release 说明（每源对比矩阵 + 最近更新时间）
+      - name: Generate release notes
+        if: steps.check.outputs.changed == 'true'
+        run: python3 pipeline.py release-notes --cache cache --out .
+
+      # ---- 洗库链 7/8：提交小体积产物
       - name: Commit small artifacts
         if: steps.check.outputs.changed == 'true'
         env:
@@ -84,7 +90,7 @@ jobs:
             git push;
           }
 
-      # ---- 洗库链 7/7：发布
+      # ---- 洗库链 8/8：发布
       - name: Publish rolling release "latest"
         if: steps.check.outputs.changed == 'true'
         env:
@@ -94,11 +100,12 @@ jobs:
                  geoip-with-ip2region.dat.sha256 geoip-resolved.dat geoip-resolved.dat.sha256 \
                  geoip-resolved-priority.dat geoip-resolved-priority.dat.sha256 \
                  geoip-only-cn-private.dat cn.txt version.json accuracy.json \
-                 SHA256SUMS review-queue.csv.gz"
+                 SHA256SUMS review-queue.csv.gz sources-matrix.md"
           if gh release view latest >/dev/null 2>&1; then
             gh release upload latest $files --clobber
+            gh release edit latest --notes-file release-notes.md
           else
             gh release create latest $files \
               --title 'Multi-source country GeoIP (rolling)' \
-              --notes "8 country-level IP sources with lineage-family weighted vote; 7 in the core union, ip2region isolated in an optional full-union file. Five RIR delegated registries used for audit and fallback only. IPv4 + IPv6."
+              --notes-file release-notes.md
           fi

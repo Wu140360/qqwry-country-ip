@@ -8,6 +8,7 @@
     python3 pipeline.py fetch-full --cache cache     # 变化时才拉：ipdb / dat / ip2region
     python3 pipeline.py build --cache cache --out .  # 解析 → 并集去重 → 投票裁决
     python3 pipeline.py verify --out .               # 产物自检
+    python3 pipeline.py release-notes --cache cache --out .  # Release 说明 + 源对比矩阵
     python3 pipeline.py normalize --cache cache --out cache/normalized
 
 所有源模块在 geoip_pipeline/sources/，合并去重与裁决在 geoip_pipeline/stages/。
@@ -22,7 +23,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from geoip_pipeline import sources as S
 from geoip_pipeline.model import fingerprint
 from geoip_pipeline.sources import base
-from geoip_pipeline.stages import aggregate, merge, verify as verify_stage
+from geoip_pipeline.stages import (aggregate, merge, release_notes,
+                                   verify as verify_stage)
+
+UPSTREAM_TIMES = 'upstream_times.json'
 
 PRODUCTS = [
     'geoip.dat', 'geoip-only-cn-private.dat', 'geoip-with-ip2region.dat',
@@ -97,8 +101,17 @@ def cmd_fetch_basics(args):
 
 
 def cmd_check(args):
-    probes = collect_probes(args.cache, token=os.environ.get('GH_TOKEN'))
+    token = os.environ.get('GH_TOKEN')
+    probes = collect_probes(args.cache, token=token)
     save_probes(args.cache, probes)
+    # 各源上游最近更新时间：只做轻量 API / 本地解析，失败记 n/a 不阻断
+    times = S.last_updated_all(args.cache, probes=probes, token=token)
+    os.makedirs(args.cache, exist_ok=True)
+    with open(os.path.join(args.cache, UPSTREAM_TIMES), 'w', encoding='utf-8') as f:
+        json.dump(times, f, indent=2, ensure_ascii=False)
+        f.write('\n')
+    _out('[check] upstream timestamps: %d/%d resolved'
+          % (len(times), len(S.REGISTRY)))
     fp = compute_fingerprints(args.cache, probes)
     qbuild = probes.get('qqwry', {}).get('build', 0)
     lssha = probes.get('loyalsoldier', {}).get('sha256', '')
@@ -185,6 +198,8 @@ def cmd_build(args):
     v = json.load(open(p, encoding='utf-8'))
     v['aggregation']['ip2region_cache_key'] = fp['ip2region_cache_key']
     v['aggregation']['sapics_fingerprint'] = fp['sapics']
+    # 结构化源元数据，供 Release 对比矩阵与审计使用
+    v['source_matrix'] = info
     with open(p, 'w', encoding='utf-8') as f:
         json.dump(v, f, indent=2, ensure_ascii=False)
         f.write('\n')
@@ -207,6 +222,17 @@ def cmd_verify(args):
     import subprocess
     subprocess.run(['sha256sum', '-c', 'SHA256SUMS'], cwd=args.out, check=True)
     _out('[verify] all products OK')
+
+
+def cmd_release_notes(args):
+    notes, matrix = release_notes.run(
+        out=args.out,
+        version=os.path.join(args.out, 'version.json'),
+        accuracy=os.path.join(args.out, 'accuracy.json'),
+        times_path=os.path.join(args.cache, UPSTREAM_TIMES))
+    _out('[release-notes] %s / %s' % (notes, matrix))
+    # 打印矩阵，方便 Actions 日志里直接看到
+    print(open(matrix, encoding='utf-8').read())
 
 
 def cmd_normalize(args):
@@ -250,6 +276,10 @@ def main():
     p = sub.add_parser('verify')
     p.add_argument('--out', default='.')
     p.set_defaults(func=cmd_verify)
+    p = sub.add_parser('release-notes')
+    p.add_argument('--cache', default='cache')
+    p.add_argument('--out', default='.')
+    p.set_defaults(func=cmd_release_notes)
     p = sub.add_parser('normalize')
     p.add_argument('--cache', default='cache')
     p.add_argument('--out', default='cache/normalized')

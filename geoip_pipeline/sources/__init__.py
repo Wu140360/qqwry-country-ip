@@ -67,6 +67,34 @@ def fetch_all(root, probes=None, only=None, **kwargs):
     return out
 
 
+def last_updated_all(root, probes=None, token=None):
+    """每个源的最近更新时间 + 口径。返回 {name: {'iso','basis'}}。
+
+    按 provider 调用一次；多源 provider（sapics）用 per_source 把结果拆到各库。
+    失败返回 None -> 矩阵显示 n/a，不阻断构建。
+    """
+    import sys
+    probes = probes or {}
+    out = {}
+    for prov, specs in _provider_specs().items():
+        fn = getattr(PROVIDERS[prov], 'last_updated', None)
+        if not fn:
+            continue
+        try:
+            r = fn(provider_dir(root, prov), probes.get(prov), token=token)
+        except Exception as e:                      # noqa: BLE001
+            print('[warn] last_updated failed for %s: %s' % (prov, e),
+                  file=sys.stderr)
+            r = None
+        if not r:
+            continue
+        if 'per_source' in r:
+            out.update(r['per_source'])
+        if len(specs) == 1:
+            out[specs[0].name] = r
+    return out
+
+
 def load_all(root, valid_cc=None, verbose=True):
     """解析全部可用源为统一格式（每个 provider 只跑一次）。
 

@@ -40,6 +40,21 @@ def fetch(cache_dir, probe=None):
     return [download([RAW, MIRROR], os.path.join(cache_dir, FILENAME))]
 
 
+def last_updated(cache_dir, probes=None, token=None):
+    """ipdb 元数据 build 时间戳（epoch → UTC），无需额外 API。"""
+    import datetime
+    build = (probes or {}).get('build')
+    if not build:
+        p = os.path.join(cache_dir, 'qqwry-head.bin')
+        if not os.path.exists(p):
+            return None
+        d = open(p, 'rb').read()
+        build = json.loads(d[4:4 + struct.unpack_from('>I', d, 0)[0]])['build']
+    return {'iso': datetime.datetime.fromtimestamp(
+                build, datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
+            'basis': 'ipdb 元数据 build 时间戳'}
+
+
 class IPDB:
     def __init__(self, path):
         with open(path, 'rb') as f:

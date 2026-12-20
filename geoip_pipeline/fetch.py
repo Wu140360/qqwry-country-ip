@@ -64,13 +64,18 @@ def verify_file(path, expected_sha):
     return actual
 
 
-def git_blob_shas(repo, ref='master', token=None):
-    """取 git tree 里 data/ 下文件的 blob sha（用于缓存 key）。"""
-    url = 'https://api.github.com/repos/%s/git/trees/%s?recursive=1' % (repo, ref)
+def github_api(path, token=None, timeout=60):
+    """轻量 GitHub REST 调用；token 缺省时匿名（rate limit 较低）。"""
+    url = ('https://api.github.com/' + path) if not path.startswith('http') else path
     headers = {'Accept': 'application/vnd.github+json', 'User-Agent': 'yuanbao'}
     if token:
         headers['Authorization'] = 'Bearer ' + token
     req = urllib.request.Request(url, headers=headers)
-    with urllib.request.urlopen(req, timeout=60) as r:
-        d = json.load(r)
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.load(r)
+
+
+def git_blob_shas(repo, ref='master', token=None):
+    """取 git tree 里 data/ 下文件的 blob sha（用于缓存 key）。"""
+    d = github_api('repos/%s/git/trees/%s?recursive=1' % (repo, ref), token)
     return {x['path']: x['sha'] for x in d['tree']}

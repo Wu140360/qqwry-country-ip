@@ -9,7 +9,7 @@ import os
 import sys
 
 from ..codec import parse_dat
-from ..fetch import curl, download, verify_file
+from ..fetch import curl, download, github_api, verify_file
 from ..model import SourceSpec
 
 SPEC = SourceSpec(
@@ -40,6 +40,17 @@ def fetch(cache_dir, probe=None):
     if sha:
         verify_file(p, sha)
     return [p]
+
+
+def last_updated(cache_dir, probes=None, token=None):
+    """release 分支 geoip.dat 的末次提交时间（每周四自动构建）。"""
+    try:
+        c = github_api('repos/Loyalsoldier/geoip/commits'
+                       '?path=geoip.dat&sha=release&per_page=1', token)
+        return {'iso': c[0]['commit']['committer']['date'],
+                'basis': 'release 分支 geoip.dat 末次提交'}
+    except Exception:                              # noqa: BLE001
+        return None
 
 
 def parse(cache_dir, valid_cc=None, verbose=True):

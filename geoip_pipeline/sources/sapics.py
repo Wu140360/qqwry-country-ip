@@ -11,7 +11,7 @@ import ipaddress
 import os
 import sys
 
-from ..fetch import curl, download
+from ..fetch import curl, download, github_api
 from ..model import Dataset, SourceSpec
 
 REPO = 'https://github.com/sapics/ip-location-db'
@@ -103,6 +103,29 @@ def _ip_to_int(text, bits):
     except ValueError:
         return None
     return v if 0 <= v < (1 << bits) else None
+
+
+def last_updated(cache_dir, probes=None, token=None):
+    """rolling `latest` 里 10 个 CSV 资产的 updated_at，按库分组。
+
+    滚动 Release 的 published_at 停在首次创建时间，不代表数据新旧；
+    只有资产自身的 updated_at 才是每个库真正的更新时间。
+    """
+    try:
+        rel = github_api('repos/sapics/ip-location-db/releases/tags/latest', token)
+        stamps = {a['name']: a['updated_at'] for a in rel['assets']}
+        per = {}
+        for name, (stem, _, _, _, _) in SPECS.items():
+            got = [stamps[f] for f in ('%s-ipv4.csv' % stem, '%s-ipv6.csv' % stem)
+                   if f in stamps]
+            if got:
+                per[name] = {'iso': max(got),
+                             'basis': 'rolling latest 资产 updated_at'}
+        return {'per_source': per,
+                'iso': max(x['iso'] for x in per.values()) if per else None,
+                'basis': 'rolling latest 资产 updated_at'}
+    except Exception:                              # noqa: BLE001
+        return None
 
 
 def parse_csv(path, valid_cc=None):
