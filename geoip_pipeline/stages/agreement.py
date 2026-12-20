@@ -272,14 +272,20 @@ def _short(names):
             'iptoasn': 'asn', 'qqwry': 'qq', 'dbip': 'dbip', 'rir': 'rir'}.get(names, names)
 
 
-def _cell(data, a, b):
-    """2×2 四小格：国内·v4 / 国外·v4 / 国内·v6 / 国外·v6。
+# 田字格线条：竖线用 │（U+2502，不会破坏 Markdown 管道表格），横线用 ─/┼
+GRID_SEP = '──────┼──────'
+CORNER_HEADER = ('国内v4 │ 国外v4<br>%s<br>国内v6 │ 国外v6' % GRID_SEP)
 
-    每格 = 冲突率 (冲突量，百万地址 / 百万等价 /64)，用 ｜ 分列、<br> 分行。
+
+def _cell(data, a, b):
+    """田字格 2×2：格内只放数字「冲突率 (冲突量)」。
+
+    四格位置（国内/国外 × v4/v6）统一写在矩阵左上角表头 CORNER_HEADER，
+    这里用 │ 分列、<br>+横线分行，构成「田」字。
     """
     d = (data['pairwise4'].get('%s|%s' % (a, b)) or
          data['pairwise4'].get('%s|%s' % (b, a)) or {})
-    def one(scene, bits, label):
+    def one(scene, bits):
         x = d.get('%s|%d' % (scene, bits), {})
         p, c = x.get('conflict_pct'), x.get('conflict')
         rate = '—' if p is None else '%.2f%%' % p
@@ -291,10 +297,10 @@ def _cell(data, a, b):
             amount = '%.1fG' % (c / 1e9)
         else:
             amount = '%.1fM' % (c / 1e6)
-        return '%s %s (%s)' % (label, rate, amount)
-    return ('%s ｜ %s<br>%s ｜ %s' %
-            (one('cn', 32, '国内v4'), one('non-cn', 32, '国外v4'),
-             one('cn', 128, '国内v6'), one('non-cn', 128, '国外v6')))
+        return '%s (%s)' % (rate, amount)
+    return ('%s │ %s<br>%s<br>%s │ %s' %
+            (one('cn', 32), one('non-cn', 32), GRID_SEP,
+             one('cn', 128), one('non-cn', 128)))
 
 
 def render_markdown(data):
@@ -325,13 +331,13 @@ def render_markdown(data):
             _pct(a['coverage_of_resolved_pct']), _pct(b['agreement_pct']), weight))
 
     lines += [
-        '', '## 2. 两两冲突矩阵（国内/国外 × IPv4/IPv6，四小格）', '',
-        '每个单元格是 **2×2 四小格**：左上 `国内v4`、右上 `国外v4`、'
-        '左下 `国内v6`、右下 `国外v6`；每格为 **冲突率 (冲突量)**。'
-        '冲突率 = 两源都有国家标签且标签不同的比例（conflict / both）；'
-        '冲突量：v4 = IPv4 地址数，v6 = 等价 /64 数，按 M/G/T 自适应缩放'
-        '（1M=10⁶、1G=10⁹、1T=10¹²）。', '',
-        '| | ' + ' | '.join('`%s`' % _short(x) for x in db) + ' |',
+        '', '## 2. 两两冲突矩阵（国内/国外 × IPv4/IPv6，田字格）', '',
+        '每个单元格是 **2×2 田字格**，格内**只显示数字**「冲突率 (冲突量)」；'
+        '四格位置（国内/国外 × v4/v6）统一写在**左上角表头**，'
+        '用 `│` 分列、横线分行。冲突率 = 两源都有国家标签且标签不同的比例'
+        '（conflict / both）；冲突量：v4 = IPv4 地址数，v6 = 等价 /64 数，'
+        '按 M/G/T 自适应缩放（1M=10⁶、1G=10⁹、1T=10¹²）。', '',
+        '| ' + CORNER_HEADER + ' | ' + ' | '.join('`%s`' % _short(x) for x in db) + ' |',
         '| --- | ' + ' | '.join('---' for _ in db) + ' |',
     ]
     for a in db:
