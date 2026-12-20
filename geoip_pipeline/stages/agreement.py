@@ -19,8 +19,8 @@ aggregate.decide_vote 的 labels 口径完全一致），用一条全局扫描�
 
 四维两两矩阵：**单一表格**，行列头都是数据库名；
 行 = 源 A × 版本（每源两行），列 = 源 B × 场景（每源两列），
-四个维度的顺序**只写在左上角表头这一格**，其余表头格留空、不写文字；
-每格只给一个数字「冲突率 (冲突量)」，无任何表格嵌套。
+四个维度的顺序**只写在左上角表头这一格**，不存在任何空占位格或空格字符；
+每格只给一个数字「冲突率(冲突量)」，无任何表格嵌套。
 分段以**裁决版国家标签**划分：
 `cn` = 国内，其它国家标签 = 国外；裁决版未标注国家的地址段不进入四维
 矩阵（但仍计入全量 pairwise 与 vs_resolved）。
@@ -275,7 +275,7 @@ def _short(names):
 
 
 def _pair_cell(d, scene, bits):
-    """一格 = 冲突率 (冲突量)，纯数字；维度由列头给出。"""
+    """一格 = 冲突率(冲突量)，纯数字；维度由列头给出。"""
     x = d.get('%s|%d' % (scene, bits), {})
     p, c = x.get('conflict_pct'), x.get('conflict')
     rate = '—' if p is None else '%.2f%%' % p
@@ -287,7 +287,7 @@ def _pair_cell(d, scene, bits):
         amount = '%.1fG' % (c / 1e9)
     else:
         amount = '%.1fM' % (c / 1e6)
-    return '%s (%s)' % (rate, amount)
+    return '%s(%s)' % (rate, amount)
 
 
 def _pair_row(data, a, b):
@@ -302,7 +302,7 @@ def _matrix_table(data, db):
 
     行 = 源 A × 版本（每源两行，源名 rowspan=2）
     列 = 源 B × 场景（每源两列，源名 colspan=2）
-    次级表头全部留空 <th></th>，不写任何维度字样；
+    除左上角与行列头外不存在任何空占位格，表格内容也不含空格字符；
     每个 <td> 只有一个数字，无内嵌表格、无字符画线。
     """
     # 预取 36 对的四维值
@@ -310,9 +310,7 @@ def _matrix_table(data, db):
     for i, a in enumerate(db):
         for b in db[i + 1:]:
             vals[(a, b)] = vals[(b, a)] = _pair_row(data, a, b)
-    corner = ('<th colspan="2">源A ＼ 源B<br>'
-              '行：上 v4 · 下 v6<br>'
-              '列：左 国内 · 右 国外</th>')
+    corner = '<th>源A＼源B<br>行:上v4/下v6<br>列:左国内/右国外</th>'
     lines = [
         '<table>',
         '<thead>',
@@ -333,8 +331,9 @@ def _matrix_table(data, db):
                     v = vals[(a, b)]
                     # 上行取 [国内v4, 国外v4]，下行取 [国内v6, 国外v6]
                     cells += [v[2 * vi], v[2 * vi + 1]]
+            # 源名格跨两行；下行不再有行头格，由 rowspan 自动占位
             head = ('<th rowspan="2"><code>%s</code></th>' % _short(a)) if vi == 0 else ''
-            lines.append('<tr>%s<th></th>%s</tr>' %
+            lines.append('<tr>%s%s</tr>' %
                          (head, ''.join('<td>%s</td>' % c for c in cells)))
     lines += ['</tbody>', '</table>']
     return lines
@@ -370,10 +369,11 @@ def render_markdown(data):
     lines += [
         '', '## 2. 两两冲突矩阵（国内/国外 × IPv4/IPv6）', '',
         '**只有一个表格**：行列头都是数据库名，四个维度的顺序'
-        '**只在左上角表头这一格标注**，其余表头格不写文字（留空）。'
-        '每个数据单元格只显示一个数字「冲突率 (冲突量)」，**没有表格嵌套**，'
-        '也不是一行一个源对。冲突率 = 两源都有国家标签且标签不同的比例'
-        '（conflict / both）；冲突量单位与 M/G/T 缩放见下方口径。', '',
+        '**只在左上角表头这一格标注**；除此之外没有任何空占位格，'
+        '也不含空格字符。每个数据单元格只显示一个数字「冲突率(冲突量)」，'
+        '**没有表格嵌套**，也不是一行一个源对。'
+        '冲突率 = 两源都有国家标签且标签不同的比例（conflict / both）；'
+        '冲突量单位与 M/G/T 缩放见下方口径。', '',
     ]
     lines += _matrix_table(data, db)
     lines.append('')
