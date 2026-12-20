@@ -17,9 +17,10 @@ aggregate.decide_vote 的 labels 口径完全一致），用一条全局扫描�
     一致率(正确率) = 1 - conflict[src][resolved] / both[src][resolved]
     覆盖率          = both[src][resolved] / resolved 覆盖的地址总量
 
-四维两两矩阵：同一张 9×9 表的每个单元格放 2×2 四小格
-（国内·IPv4 / 国外·IPv4 / 国内·IPv6 / 国外·IPv6），
-每格给「冲突率 (冲突量)」。分段以**裁决版国家标签**划分：
+四维两两矩阵：一张 9×9 的 HTML `<table>`，每个数据格内嵌真正的
+2×2 `<table>`（国内·IPv4 / 国外·IPv4 / 国内·IPv6 / 国外·IPv6），
+每格只给数字「冲突率 (冲突量)」；四格维度写在左上角表头的内嵌表格里。
+分段以**裁决版国家标签**划分：
 `cn` = 国内，其它国家标签 = 国外；裁决版未标注国家的地址段不进入四维
 矩阵（但仍计入全量 pairwise 与 vs_resolved）。
 
@@ -272,16 +273,23 @@ def _short(names):
             'iptoasn': 'asn', 'qqwry': 'qq', 'dbip': 'dbip', 'rir': 'rir'}.get(names, names)
 
 
-# 田字格线条：竖线用 │（U+2502，不会破坏 Markdown 管道表格），横线用 ─/┼
-GRID_SEP = '──────┼──────'
-CORNER_HEADER = ('国内v4 │ 国外v4<br>%s<br>国内v6 │ 国外v6' % GRID_SEP)
+GRID_HTML = ('<table><tr><td>%s</td><td>%s</td></tr>'
+             '<tr><td>%s</td><td>%s</td></tr></table>')
 
 
-def _cell(data, a, b):
-    """田字格 2×2：格内只放数字「冲突率 (冲突量)」。
+def _grid_html(values):
+    """真正的 2×2 HTML 表格（GitHub 渲染自带边框与内边距）。"""
+    return GRID_HTML % tuple(values)
 
-    四格位置（国内/国外 × v4/v6）统一写在矩阵左上角表头 CORNER_HEADER，
-    这里用 │ 分列、<br>+横线分行，构成「田」字。
+
+# 左上角表头本身也是一个 2×2 真表格，写明四个位置的维度
+CORNER_TABLE = _grid_html(('国内v4', '国外v4', '国内v6', '国外v6'))
+
+
+def _grid(data, a, b):
+    """单元格内嵌真表格：格内只放数字「冲突率 (冲突量)」。
+
+    四格位置（国内/国外 × v4/v6）统一写在矩阵左上角表头的内嵌表格里。
     """
     d = (data['pairwise4'].get('%s|%s' % (a, b)) or
          data['pairwise4'].get('%s|%s' % (b, a)) or {})
@@ -298,9 +306,8 @@ def _cell(data, a, b):
         else:
             amount = '%.1fM' % (c / 1e6)
         return '%s (%s)' % (rate, amount)
-    return ('%s │ %s<br>%s<br>%s │ %s' %
-            (one('cn', 32), one('non-cn', 32), GRID_SEP,
-             one('cn', 128), one('non-cn', 128)))
+    return _grid_html((one('cn', 32), one('non-cn', 32),
+                       one('cn', 128), one('non-cn', 128)))
 
 
 def render_markdown(data):
@@ -331,18 +338,25 @@ def render_markdown(data):
             _pct(a['coverage_of_resolved_pct']), _pct(b['agreement_pct']), weight))
 
     lines += [
-        '', '## 2. 两两冲突矩阵（国内/国外 × IPv4/IPv6，田字格）', '',
-        '每个单元格是 **2×2 田字格**，格内**只显示数字**「冲突率 (冲突量)」；'
-        '四格位置（国内/国外 × v4/v6）统一写在**左上角表头**，'
-        '用 `│` 分列、横线分行。冲突率 = 两源都有国家标签且标签不同的比例'
-        '（conflict / both）；冲突量：v4 = IPv4 地址数，v6 = 等价 /64 数，'
+        '', '## 2. 两两冲突矩阵（国内/国外 × IPv4/IPv6，嵌套真表格）', '',
+        '整张矩阵是 **HTML `<table>`**：行/列头是 `<th>`，每个数据格内嵌一个'
+        '**真正的 2×2 `<table>` 田字格**，格内只显示数字「冲突率 (冲突量)」；'
+        '四个位置的含义（国内/国外 × v4/v6）写在**左上角表头的内嵌表格**里。'
+        '冲突率 = 两源都有国家标签且标签不同的比例（conflict / both）；'
+        '冲突量：v4 = IPv4 地址数，v6 = 等价 /64 数，'
         '按 M/G/T 自适应缩放（1M=10⁶、1G=10⁹、1T=10¹²）。', '',
-        '| ' + CORNER_HEADER + ' | ' + ' | '.join('`%s`' % _short(x) for x in db) + ' |',
-        '| --- | ' + ' | '.join('---' for _ in db) + ' |',
+        '<table>',
+        '<thead>',
+        '<tr><th>' + CORNER_TABLE + '</th>' +
+        ''.join('<th><code>%s</code></th>' % _short(x) for x in db) + '</tr>',
+        '</thead>',
+        '<tbody>',
     ]
     for a in db:
-        cells = ['—' if a == b else _cell(data, a, b) for b in db]
-        lines.append('| **`%s`** | %s |' % (_short(a), ' | '.join(cells)))
+        cells = ''.join('<td>%s</td>' % ('—' if a == b else _grid(data, a, b))
+                        for b in db)
+        lines.append('<tr><th><code>%s</code></th>%s</tr>' % (_short(a), cells))
+    lines += ['</tbody>', '</table>', '']
 
     # 最近更新时间口径（主表有该列，必须给出口径）
     bases = collections.OrderedDict()
