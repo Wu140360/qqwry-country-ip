@@ -17,9 +17,10 @@ aggregate.decide_vote 的 labels 口径完全一致），用一条全局扫描�
     一致率(正确率) = 1 - conflict[src][resolved] / both[src][resolved]
     覆盖率          = both[src][resolved] / resolved 覆盖的地址总量
 
-四维两两表：扁平单表，一行 = 一对数据库，四个维度
-（国内·IPv4 / 国外·IPv4 / 国内·IPv6 / 国外·IPv6）各占一列，
-每格只给数字「冲突率 (冲突量)」，无任何表格嵌套。
+四维两两矩阵：**单一表格、两级表头**，行列头都是数据库名；
+行 = 源 A × 版本（每源两行），列 = 源 B × 场景（每源两列），
+四个维度（国内·IPv4 / 国外·IPv4 / 国内·IPv6 / 国外·IPv6）由
+行列头组合定位，每格只给一个数字「冲突率 (冲突量)」，无任何表格嵌套。
 分段以**裁决版国家标签**划分：
 `cn` = 国内，其它国家标签 = 国外；裁决版未标注国家的地址段不进入四维
 矩阵（但仍计入全量 pairwise 与 vs_resolved）。
@@ -296,6 +297,47 @@ def _pair_row(data, a, b):
             (('cn', 32), ('non-cn', 32), ('cn', 128), ('non-cn', 128))]
 
 
+def _matrix_table(data, db):
+    """单一表格：行列头都是数据库名，两级表头把四维摊开。
+
+    行 = 源 A × 版本（每源两行：v4 / v6，源名 rowspan=2）
+    列 = 源 B × 场景（每源两列：国内 / 国外，源名 colspan=2）
+    每个 <td> 只有一个数字，无内嵌表格、无字符画线。
+    """
+    # 预取 36 对的四维值
+    vals = {}
+    for i, a in enumerate(db):
+        for b in db[i + 1:]:
+            vals[(a, b)] = vals[(b, a)] = _pair_row(data, a, b)
+    lines = [
+        '<table>',
+        '<thead>',
+        # 第一层表头：列头为 9 个数据库名（与上个版本矩阵行列一致）
+        '<tr><th rowspan="2">源A ＼ 源B<br>v4/v6 ↓ · 国内/国外 →</th>' +
+        ''.join('<th colspan="2"><code>%s</code></th>' % _short(b) for b in db) +
+        '</tr>',
+        # 第二层表头：每个源 B 下分 国内 / 国外
+        '<tr>' + ''.join('<th>国内</th><th>国外</th>' for _ in db) + '</tr>',
+        '</thead>',
+        '<tbody>',
+    ]
+    for a in db:
+        for vi, ver in enumerate(('v4', 'v6')):
+            cells = []
+            for b in db:
+                if a == b:
+                    cells += ['—', '—']
+                else:
+                    v = vals[(a, b)]
+                    # v4 行取 [国内v4, 国外v4]，v6 行取 [国内v6, 国外v6]
+                    cells += [v[2 * vi], v[2 * vi + 1]]
+            head = ('<th rowspan="2"><code>%s</code></th>' % _short(a)) if vi == 0 else ''
+            lines.append('<tr>%s<th>%s</th>%s</tr>' %
+                         (head, ver, ''.join('<td>%s</td>' % c for c in cells)))
+    lines += ['</tbody>', '</table>']
+    return lines
+
+
 def render_markdown(data):
     db = data['versions']['32']['databases']
     v4, v6 = data['versions']['32'], data['versions']['128']
@@ -324,20 +366,16 @@ def render_markdown(data):
             _pct(a['coverage_of_resolved_pct']), _pct(b['agreement_pct']), weight))
 
     lines += [
-        '', '## 2. 数据库两两冲突表（国内/国外 × IPv4/IPv6）', '',
-        '**扁平单表**：一行 = 一对数据库，四个维度各占一列，'
-        '列头写明 `国内/国外 × v4/v6`，左上角为源对列名；'
-        '格内只显示数字「冲突率 (冲突量)」，没有任何表格嵌套。'
-        '冲突率 = 两源都有国家标签且标签不同的比例（conflict / both）；'
-        '冲突量：v4 = IPv4 地址数，v6 = 等价 /64 数，'
+        '', '## 2. 两两冲突矩阵（国内/国外 × IPv4/IPv6）', '',
+        '**只有一个表格**：行列头都是数据库名（与矩阵版一致），'
+        '用两级表头把四维摊开 —— 行 = 源 A × `v4/v6`（每源两行），'
+        '列 = 源 B × `国内/国外`（每源两列），维度写在表头里。'
+        '每个单元格只显示一个数字「冲突率 (冲突量)」，**没有表格嵌套**，'
+        '也不是一行一个源对。冲突率 = 两源都有国家标签且标签不同的比例'
+        '（conflict / both）；冲突量：v4 = IPv4 地址数，v6 = 等价 /64 数，'
         '按 M/G/T 自适应缩放（1M=10⁶、1G=10⁹、1T=10¹²）。', '',
-        '| 源 A | 源 B | 国内v4 | 国外v4 | 国内v6 | 国外v6 |',
-        '| --- | --- | ---: | ---: | ---: | ---: |',
     ]
-    for i, a in enumerate(db):
-        for b in db[i + 1:]:
-            lines.append('| `%s` | `%s` | %s |' %
-                         (a, b, ' | '.join(_pair_row(data, a, b))))
+    lines += _matrix_table(data, db)
     lines.append('')
 
     # 最近更新时间口径（主表有该列，必须给出口径）
