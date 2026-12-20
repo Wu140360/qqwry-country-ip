@@ -71,7 +71,7 @@
       "tags": 240
     }
   },
-  "generated_utc": "2026-12-20T10:25:59Z",
+  "generated_utc": "2026-12-20T22:31:31Z",
   "merge": "tag-wise union of 7 IP sources, overlapping/adjacent CIDRs merged",
   "source_count": 7,
   "source_integrity": "asserted: merged address set == union of ALL sources, for every tag and IP version (no address dropped, no gap swallowed)",
@@ -514,8 +514,8 @@
       "delegated-lacnic-latest",
       "delegated-ripencc-latest"
     ],
-    "rir_snapshot": "2026-12-20T10:25:12Z",
-    "rir_fingerprint": "c1fa38161cadc5fb9fb69eb84e1efd7d32c9159912f866f43d44cee7895b3d22",
+    "rir_snapshot": "2026-12-20T22:30:41Z",
+    "rir_fingerprint": "8cc9eaae23bd8ae9e0f929e05abdc96d0e09f01f0a2a2d6151e9918c81fc4531",
     "extra_sources_fingerprint": "3111734b906c522fa089bf15d696caea914a61261802fcfc41541de428b0cd9e",
     "ip2region_fingerprint": "09d81d77e02f76433683094ff24e3c1f1f4683edc622da4a4cae32de519f165e",
     "ip2region": {
