@@ -8,93 +8,93 @@
   "sources": {
     "qqwry": {
       "sampled": 200000,
-      "comparable": 169909,
-      "agree": 154774,
-      "disagree": 15135,
+      "comparable": 169910,
+      "agree": 154767,
+      "disagree": 15143,
       "consistency": 91.09,
       "no_label": 29800,
-      "rir_unknown": 291
+      "rir_unknown": 290
     },
     "loyalsoldier": {
       "sampled": 200000,
       "comparable": 168477,
-      "agree": 159574,
-      "disagree": 8903,
-      "consistency": 94.72,
+      "agree": 159550,
+      "disagree": 8927,
+      "consistency": 94.7,
       "no_label": 31315,
       "rir_unknown": 208
     },
     "user_country": {
       "sampled": 200000,
       "comparable": 171440,
-      "agree": 166291,
-      "disagree": 5149,
-      "consistency": 97.0,
+      "agree": 166274,
+      "disagree": 5166,
+      "consistency": 96.99,
       "no_label": 28353,
       "rir_unknown": 207
     },
     "server_country": {
       "sampled": 200000,
       "comparable": 171440,
-      "agree": 166325,
-      "disagree": 5115,
-      "consistency": 97.02,
+      "agree": 166308,
+      "disagree": 5132,
+      "consistency": 97.01,
       "no_label": 28353,
       "rir_unknown": 207
     },
     "geolite2": {
       "sampled": 200000,
       "comparable": 171408,
-      "agree": 162490,
-      "disagree": 8918,
-      "consistency": 94.8,
+      "agree": 162466,
+      "disagree": 8942,
+      "consistency": 94.78,
       "no_label": 28384,
       "rir_unknown": 208
     },
     "dbip": {
       "sampled": 200000,
-      "comparable": 171586,
-      "agree": 157531,
-      "disagree": 14055,
-      "consistency": 91.81,
+      "comparable": 171587,
+      "agree": 157524,
+      "disagree": 14063,
+      "consistency": 91.8,
       "no_label": 27658,
-      "rir_unknown": 756
+      "rir_unknown": 755
     },
     "iptoasn": {
       "sampled": 200000,
       "comparable": 145091,
-      "agree": 138631,
-      "disagree": 6460,
+      "agree": 138632,
+      "disagree": 6459,
       "consistency": 95.55,
       "no_label": 54726,
       "rir_unknown": 183
     },
     "ip2region": {
       "sampled": 200000,
-      "comparable": 171586,
-      "agree": 154708,
-      "disagree": 16878,
+      "comparable": 171587,
+      "agree": 154701,
+      "disagree": 16886,
       "consistency": 90.16,
       "no_label": 27658,
-      "rir_unknown": 756
+      "rir_unknown": 755
     },
     "resolved": {
       "sampled": 200000,
-      "comparable": 171586,
-      "agree": 161693,
-      "disagree": 9893,
+      "comparable": 171587,
+      "agree": 161685,
+      "disagree": 9902,
       "consistency": 94.23,
       "no_label": 27658,
-      "rir_unknown": 756
+      "rir_unknown": 755
     },
     "priority": {
       "sampled": 200000,
-      "comparable": 171586,
-      "agree": 165895,
-      "disagree": 5691,
-      "consistency": 96.68,
+      "comparable": 171587,
+      "agree": 165878,
+      "disagree": 5709,
+      "consistency": 96.67,
       "no_label": 27658,
-      "rir_unknown": 756
+      "rir_unknown": 755
     }
   },
   "method_comparison": {
