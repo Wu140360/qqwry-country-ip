@@ -26,20 +26,20 @@
     },
     "user_country": {
       "sampled": 200000,
-      "comparable": 171440,
-      "agree": 166260,
-      "disagree": 5180,
-      "consistency": 96.98,
-      "no_label": 28353,
+      "comparable": 171441,
+      "agree": 166279,
+      "disagree": 5162,
+      "consistency": 96.99,
+      "no_label": 28352,
       "rir_unknown": 207
     },
     "server_country": {
       "sampled": 200000,
-      "comparable": 171440,
-      "agree": 166294,
-      "disagree": 5146,
-      "consistency": 97.0,
-      "no_label": 28353,
+      "comparable": 171441,
+      "agree": 166313,
+      "disagree": 5128,
+      "consistency": 97.01,
+      "no_label": 28352,
       "rir_unknown": 207
     },
     "geolite2": {
@@ -90,9 +90,9 @@
     "priority": {
       "sampled": 200000,
       "comparable": 171587,
-      "agree": 165864,
-      "disagree": 5723,
-      "consistency": 96.66,
+      "agree": 165883,
+      "disagree": 5704,
+      "consistency": 96.68,
       "no_label": 27658,
       "rir_unknown": 755
     }
@@ -100,8 +100,8 @@
   "method_comparison": {
     "sample_size": 200000,
     "both_labelled": 172342,
-    "different_country": 5066,
-    "different_pct_of_both": 2.94,
+    "different_country": 5079,
+    "different_pct_of_both": 2.95,
     "only_vote": 0,
     "only_priority": 0,
     "note": "不含 RIR，纯粹比较两种裁决法的输出差异"
