@@ -9,26 +9,26 @@
     "qqwry": {
       "sampled": 200000,
       "comparable": 169910,
-      "agree": 154766,
-      "disagree": 15144,
-      "consistency": 91.09,
+      "agree": 154762,
+      "disagree": 15148,
+      "consistency": 91.08,
       "no_label": 29800,
       "rir_unknown": 290
     },
     "loyalsoldier": {
       "sampled": 200000,
       "comparable": 168475,
-      "agree": 159576,
-      "disagree": 8899,
-      "consistency": 94.72,
+      "agree": 159571,
+      "disagree": 8904,
+      "consistency": 94.71,
       "no_label": 31318,
       "rir_unknown": 207
     },
     "user_country": {
       "sampled": 200000,
       "comparable": 171441,
-      "agree": 166279,
-      "disagree": 5162,
+      "agree": 166274,
+      "disagree": 5167,
       "consistency": 96.99,
       "no_label": 28352,
       "rir_unknown": 207
@@ -36,8 +36,8 @@
     "server_country": {
       "sampled": 200000,
       "comparable": 171441,
-      "agree": 166313,
-      "disagree": 5128,
+      "agree": 166308,
+      "disagree": 5133,
       "consistency": 97.01,
       "no_label": 28352,
       "rir_unknown": 207
@@ -45,8 +45,8 @@
     "geolite2": {
       "sampled": 200000,
       "comparable": 171408,
-      "agree": 162478,
-      "disagree": 8930,
+      "agree": 162473,
+      "disagree": 8935,
       "consistency": 94.79,
       "no_label": 28385,
       "rir_unknown": 207
@@ -54,8 +54,8 @@
     "dbip": {
       "sampled": 200000,
       "comparable": 171587,
-      "agree": 157523,
-      "disagree": 14064,
+      "agree": 157519,
+      "disagree": 14068,
       "consistency": 91.8,
       "no_label": 27658,
       "rir_unknown": 755
@@ -72,8 +72,8 @@
     "ip2region": {
       "sampled": 200000,
       "comparable": 171587,
-      "agree": 154700,
-      "disagree": 16887,
+      "agree": 154696,
+      "disagree": 16891,
       "consistency": 90.16,
       "no_label": 27658,
       "rir_unknown": 755
@@ -81,8 +81,8 @@
     "resolved": {
       "sampled": 200000,
       "comparable": 171587,
-      "agree": 161687,
-      "disagree": 9900,
+      "agree": 161682,
+      "disagree": 9905,
       "consistency": 94.23,
       "no_label": 27658,
       "rir_unknown": 755
@@ -90,9 +90,9 @@
     "priority": {
       "sampled": 200000,
       "comparable": 171587,
-      "agree": 165883,
-      "disagree": 5704,
-      "consistency": 96.68,
+      "agree": 165878,
+      "disagree": 5709,
+      "consistency": 96.67,
       "no_label": 27658,
       "rir_unknown": 755
     }
