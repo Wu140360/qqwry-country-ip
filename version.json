@@ -2,8 +2,8 @@
   "sources": {
     "qqwry.ipdb": {
       "repo": "https://github.com/nmgliangwei/qqwry.ipdb",
-      "build": 1798019597,
-      "build_utc": "2026-12-23T09:53:17Z"
+      "build": 1798627225,
+      "build_utc": "2026-12-30T10:40:25Z"
     },
     "Loyalsoldier/geoip": {
       "repo": "https://github.com/Loyalsoldier/geoip",
@@ -71,7 +71,7 @@
       "tags": 240
     }
   },
-  "generated_utc": "2026-12-30T00:48:45Z",
+  "generated_utc": "2026-12-31T00:31:34Z",
   "merge": "tag-wise union of 7 IP sources, overlapping/adjacent CIDRs merged",
   "source_count": 7,
   "source_integrity": "asserted: merged address set == union of ALL sources, for every tag and IP version (no address dropped, no gap swallowed)",
@@ -352,8 +352,8 @@
     "tor",
     "twitter"
   ],
-  "v4_cidrs": 670566,
-  "v6_cidrs": 788556,
+  "v4_cidrs": 670640,
+  "v6_cidrs": 788129,
   "cn_cidrs": 19817,
   "cn_overlap_with_service_tags": {
     "cloudflare": {
@@ -391,14 +391,14 @@
     "file": "geoip-with-ip2region.dat",
     "tags": 261,
     "rows": 1186551,
-    "cidrs": 1474683,
+    "cidrs": 1474351,
     "extra_cn_cidrs": 9028,
     "note": "显式可选的全 8 源并集；ip2region 的 CN 段明显宽于其它源，核心 geoip.dat 与极简版不含它"
   },
   "files": {
     "geoip.dat": {
-      "size": 24056187,
-      "sha256": "ad53aa3b2322bc008f4b983b0097114b85188d46113687f8060dd243a39dd91d"
+      "size": 24047533,
+      "sha256": "ba1b66f35557ac8a5b782f5e203842a5ffe2fd55af0db9e563df72d5663c6873"
     },
     "geoip-only-cn-private.dat": {
       "size": 327782,
@@ -486,7 +486,7 @@
       },
       {
         "source": "dbip",
-        "consistency": 91.8,
+        "consistency": 91.79,
         "benchmark_aligned": false
       },
       {
@@ -514,8 +514,8 @@
       "delegated-lacnic-latest",
       "delegated-ripencc-latest"
     ],
-    "rir_snapshot": "2026-12-30T00:47:45Z",
-    "rir_fingerprint": "d3efc91cf52e8dfe547783e82a4917ed4b6a26d7b5bf7da4b80d594a4c2046eb",
+    "rir_snapshot": "2026-12-31T00:30:44Z",
+    "rir_fingerprint": "f413cfb38107cd7e353af49f787b4188e2df243540a87ec4321785eacc02c8fe",
     "extra_sources_fingerprint": "7385e57f47a90cc5eb9178421d2bf9263164f3f7fa112abe777eda6337728e30",
     "ip2region_fingerprint": "f301015343f58b3796346bc0c3aee47cabbc7d08cbafc622c53d0b8ec11aafa2",
     "ip2region": {
@@ -600,16 +600,16 @@
       "twitter"
     ],
     "resolved_tags": 261,
-    "resolved_v4_cidrs": 503771,
-    "resolved_v6_cidrs": 765490,
-    "review_rows": 861230,
-    "low_margin_rows": 332970,
+    "resolved_v4_cidrs": 503843,
+    "resolved_v6_cidrs": 765334,
+    "review_rows": 861163,
+    "low_margin_rows": 332893,
     "correction_rules": 0,
     "method_comparison": {
       "sample_size": 200000,
       "both_labelled": 172342,
-      "different_country": 5079,
-      "different_pct_of_both": 2.95,
+      "different_country": 5073,
+      "different_pct_of_both": 2.94,
       "only_vote": 0,
       "only_priority": 0,
       "note": "不含 RIR，纯粹比较两种裁决法的输出差异"
@@ -628,8 +628,8 @@
       "qqwry": {
         "sampled": 200000,
         "comparable": 169910,
-        "agree": 154753,
-        "disagree": 15157,
+        "agree": 154746,
+        "disagree": 15164,
         "consistency": 91.08,
         "no_label": 29800,
         "rir_unknown": 290
@@ -637,8 +637,8 @@
       "loyalsoldier": {
         "sampled": 200000,
         "comparable": 168475,
-        "agree": 159562,
-        "disagree": 8913,
+        "agree": 159558,
+        "disagree": 8917,
         "consistency": 94.71,
         "no_label": 31318,
         "rir_unknown": 207
@@ -646,8 +646,8 @@
       "user_country": {
         "sampled": 200000,
         "comparable": 171441,
-        "agree": 166265,
-        "disagree": 5176,
+        "agree": 166261,
+        "disagree": 5180,
         "consistency": 96.98,
         "no_label": 28352,
         "rir_unknown": 207
@@ -655,8 +655,8 @@
       "server_country": {
         "sampled": 200000,
         "comparable": 171441,
-        "agree": 166299,
-        "disagree": 5142,
+        "agree": 166295,
+        "disagree": 5146,
         "consistency": 97.0,
         "no_label": 28352,
         "rir_unknown": 207
@@ -664,8 +664,8 @@
       "geolite2": {
         "sampled": 200000,
         "comparable": 171408,
-        "agree": 162464,
-        "disagree": 8944,
+        "agree": 162460,
+        "disagree": 8948,
         "consistency": 94.78,
         "no_label": 28385,
         "rir_unknown": 207
@@ -673,9 +673,9 @@
       "dbip": {
         "sampled": 200000,
         "comparable": 171587,
-        "agree": 157510,
-        "disagree": 14077,
-        "consistency": 91.8,
+        "agree": 157507,
+        "disagree": 14080,
+        "consistency": 91.79,
         "no_label": 27658,
         "rir_unknown": 755
       },
@@ -691,8 +691,8 @@
       "ip2region": {
         "sampled": 200000,
         "comparable": 171587,
-        "agree": 154687,
-        "disagree": 16900,
+        "agree": 154684,
+        "disagree": 16903,
         "consistency": 90.15,
         "no_label": 27658,
         "rir_unknown": 755
@@ -700,8 +700,8 @@
       "resolved": {
         "sampled": 200000,
         "comparable": 171587,
-        "agree": 161673,
-        "disagree": 9914,
+        "agree": 161669,
+        "disagree": 9918,
         "consistency": 94.22,
         "no_label": 27658,
         "rir_unknown": 755
@@ -709,8 +709,8 @@
       "priority": {
         "sampled": 200000,
         "comparable": 171587,
-        "agree": 165869,
-        "disagree": 5718,
+        "agree": 165865,
+        "disagree": 5722,
         "consistency": 96.67,
         "no_label": 27658,
         "rir_unknown": 755
@@ -719,8 +719,8 @@
     "method_comparison": {
       "sample_size": 200000,
       "both_labelled": 172342,
-      "different_country": 5079,
-      "different_pct_of_both": 2.95,
+      "different_country": 5073,
+      "different_pct_of_both": 2.94,
       "only_vote": 0,
       "only_priority": 0,
       "note": "不含 RIR，纯粹比较两种裁决法的输出差异"
@@ -739,7 +739,7 @@
       "in_core_union": true,
       "abstain": false,
       "provider": "qqwry",
-      "rows": 3558965,
+      "rows": 3559615,
       "tags": 229,
       "files": [
         "qqwry.ipdb"
@@ -889,7 +889,7 @@
       "in_core_union": false,
       "abstain": true,
       "provider": "rir",
-      "rows": 332722,
+      "rows": 332742,
       "tags": 238,
       "files": [
         "delegated-afrinic-latest",
