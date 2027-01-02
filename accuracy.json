@@ -8,100 +8,100 @@
   "sources": {
     "qqwry": {
       "sampled": 200000,
-      "comparable": 169806,
-      "agree": 154558,
-      "disagree": 15248,
-      "consistency": 91.02,
+      "comparable": 169910,
+      "agree": 154746,
+      "disagree": 15164,
+      "consistency": 91.08,
       "no_label": 29800,
-      "rir_unknown": 394
+      "rir_unknown": 290
     },
     "loyalsoldier": {
       "sampled": 200000,
-      "comparable": 168683,
-      "agree": 159712,
+      "comparable": 168476,
+      "agree": 159505,
       "disagree": 8971,
       "consistency": 94.68,
       "no_label": 31311,
-      "rir_unknown": 6
+      "rir_unknown": 213
     },
     "user_country": {
       "sampled": 200000,
-      "comparable": 171642,
-      "agree": 166527,
-      "disagree": 5115,
-      "consistency": 97.02,
+      "comparable": 171435,
+      "agree": 164492,
+      "disagree": 6943,
+      "consistency": 95.95,
       "no_label": 28352,
-      "rir_unknown": 6
+      "rir_unknown": 213
     },
     "server_country": {
       "sampled": 200000,
-      "comparable": 171642,
-      "agree": 166561,
-      "disagree": 5081,
-      "consistency": 97.04,
+      "comparable": 171435,
+      "agree": 164526,
+      "disagree": 6909,
+      "consistency": 95.97,
       "no_label": 28352,
-      "rir_unknown": 6
+      "rir_unknown": 213
     },
     "geolite2": {
       "sampled": 200000,
-      "comparable": 171609,
-      "agree": 162661,
+      "comparable": 171402,
+      "agree": 162454,
       "disagree": 8948,
-      "consistency": 94.79,
+      "consistency": 94.78,
       "no_label": 28385,
-      "rir_unknown": 6
+      "rir_unknown": 213
     },
     "dbip": {
       "sampled": 200000,
-      "comparable": 171642,
-      "agree": 157686,
-      "disagree": 13956,
-      "consistency": 91.87,
+      "comparable": 171581,
+      "agree": 157505,
+      "disagree": 14076,
+      "consistency": 91.8,
       "no_label": 27658,
-      "rir_unknown": 700
+      "rir_unknown": 761
     },
     "iptoasn": {
       "sampled": 200000,
-      "comparable": 145409,
-      "agree": 138898,
-      "disagree": 6511,
-      "consistency": 95.52,
+      "comparable": 145236,
+      "agree": 138781,
+      "disagree": 6455,
+      "consistency": 95.56,
       "no_label": 54574,
-      "rir_unknown": 17
+      "rir_unknown": 190
     },
     "ip2region": {
       "sampled": 200000,
-      "comparable": 171642,
-      "agree": 154743,
-      "disagree": 16899,
+      "comparable": 171581,
+      "agree": 154684,
+      "disagree": 16897,
       "consistency": 90.15,
       "no_label": 27658,
-      "rir_unknown": 700
+      "rir_unknown": 761
     },
     "resolved": {
       "sampled": 200000,
-      "comparable": 171642,
-      "agree": 161805,
-      "disagree": 9837,
-      "consistency": 94.27,
+      "comparable": 171581,
+      "agree": 161637,
+      "disagree": 9944,
+      "consistency": 94.2,
       "no_label": 27658,
-      "rir_unknown": 700
+      "rir_unknown": 761
     },
     "priority": {
       "sampled": 200000,
-      "comparable": 171642,
-      "agree": 166114,
-      "disagree": 5528,
-      "consistency": 96.78,
+      "comparable": 171581,
+      "agree": 164096,
+      "disagree": 7485,
+      "consistency": 95.64,
       "no_label": 27658,
-      "rir_unknown": 700
+      "rir_unknown": 761
     }
   },
   "method_comparison": {
     "sample_size": 200000,
     "both_labelled": 172342,
-    "different_country": 5086,
-    "different_pct_of_both": 2.95,
+    "different_country": 3348,
+    "different_pct_of_both": 1.94,
     "only_vote": 0,
     "only_priority": 0,
     "note": "不含 RIR，纯粹比较两种裁决法的输出差异"
